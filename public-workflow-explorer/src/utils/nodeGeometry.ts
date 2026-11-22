@@ -3,9 +3,12 @@
  * © 2026 Pranjal (Pranjal240). All rights reserved.
  * Licensed under the MIT License.
  *
- * Single source of truth for node sizes and handle positions.
- * Layout, node components and the pre-seeded React Flow handle bounds all read
- * from here, so edges always land exactly on a handle in every view.
+ * Single source of truth for node sizes and handle positions, in n8n canvas style:
+ *  - regular steps are a 64 px icon tile with the name underneath (the node box includes the label)
+ *  - agents are a wide card with three sockets
+ *  - models, memory and tools are round icons that hang from an agent
+ * Layout, node components and the pre-seeded React Flow handle bounds all read from here, so wires
+ * land exactly on a handle in every view.
  */
 
 import type { CSSProperties } from 'react'
@@ -15,118 +18,131 @@ import type { NodeCategory } from '../types/workflow'
 /** LR = left-to-right inside a stage, TB = top-to-bottom inside a stage. */
 export type FlowDir = 'LR' | 'TB'
 
-export const NODE_SIZE: Record<string, { w: number; h: number }> = {
-  agent: { w: 320, h: 176 },
-  model: { w: 250, h: 104 },
-  tool: { w: 260, h: 104 },
-  memory: { w: 240, h: 104 },
-  condition: { w: 280, h: 124 },
-  router: { w: 280, h: 150 },
-  generic: { w: 280, h: 124 },
+export const TILE = 64
+/** Room under a tile for the name and one line of detail. */
+export const LABEL_H = 54
+export const LABEL_W = 150
+
+export type NodeShapeClass = 'tile' | 'tile-tall' | 'agent' | 'sub'
+
+export function shapeClass(category: NodeCategory): NodeShapeClass {
+  if (category === 'agent') return 'agent'
+  if (category === 'model' || category === 'tool' || category === 'memory') return 'sub'
+  if (category === 'router') return 'tile-tall'
+  return 'tile'
 }
 
 export function sizeFor(category: NodeCategory): { w: number; h: number } {
-  if (category === 'agent') return NODE_SIZE.agent
-  if (category === 'model') return NODE_SIZE.model
-  if (category === 'tool') return NODE_SIZE.tool
-  if (category === 'memory') return NODE_SIZE.memory
-  if (category === 'condition') return NODE_SIZE.condition
-  if (category === 'router') return NODE_SIZE.router
-  return NODE_SIZE.generic
+  switch (shapeClass(category)) {
+    case 'agent':
+      return { w: 292, h: 112 }
+    case 'sub':
+      return { w: LABEL_W, h: 56 + 8 + LABEL_H }
+    case 'tile-tall':
+      return { w: TILE, h: 96 + 8 + LABEL_H }
+    default:
+      return { w: TILE, h: TILE + 8 + LABEL_H }
+  }
+}
+
+/** Height of the icon part of a tile node. */
+export function tileHeight(category: NodeCategory): number {
+  return category === 'router' ? 96 : TILE
 }
 
 export interface HandleSpec {
   id: string
   type: 'source' | 'target'
   position: Position
-  /** 0..1 along the side the handle sits on. */
-  at: number
-  /** Short label shown on the node for branching outputs. */
+  /** Centre of the handle, in px from the node's top-left corner. */
+  x: number
+  y: number
+  /** Short label for branching outputs. */
   label?: string
+  /** Sockets on an agent are drawn as diamonds with a label inside the card. */
+  socket?: string
 }
 
-const AI_TARGET_AT: Record<string, number> = {
-  ai_languageModel: 0.22,
-  ai_memory: 0.5,
-  ai_tool: 0.78,
-}
+export function handleSpecs(category: NodeCategory, dir: FlowDir, w: number, h: number): HandleSpec[] {
+  const lr = dir === 'LR'
+  const cls = shapeClass(category)
+  const th = tileHeight(category)
 
-export function handleSpecs(category: NodeCategory, dir: FlowDir): HandleSpec[] {
-  const inPos = dir === 'LR' ? Position.Left : Position.Top
-  const outPos = dir === 'LR' ? Position.Right : Position.Bottom
-  const attachTarget = dir === 'LR' ? Position.Bottom : Position.Right
-  const attachSource = dir === 'LR' ? Position.Top : Position.Left
+  const inH = (y: number): HandleSpec => ({
+    id: 'main',
+    type: 'target',
+    position: lr ? Position.Left : Position.Top,
+    x: lr ? 0 : w / 2,
+    y: lr ? y : 0,
+  })
+  // n outputs spread along the tile side that faces the flow
+  const outAt = (id: string, i: number, n: number, label?: string): HandleSpec => {
+    const f = (i + 0.5) / n
+    return lr
+      ? { id, type: 'source', position: Position.Right, x: w, y: th * f, label }
+      : { id, type: 'source', position: Position.Bottom, x: w * f, y: th, label }
+  }
+
+  if (cls === 'agent') {
+    return lr
+      ? [
+          { id: 'main', type: 'target', position: Position.Left, x: 0, y: 44 },
+          { id: 'main', type: 'source', position: Position.Right, x: w, y: 34, label: 'ok' },
+          { id: 'fallback', type: 'source', position: Position.Right, x: w, y: 68, label: 'error' },
+          { id: 'ai_languageModel', type: 'target', position: Position.Bottom, x: w * 0.2, y: h, socket: 'Model' },
+          { id: 'ai_memory', type: 'target', position: Position.Bottom, x: w * 0.5, y: h, socket: 'Memory' },
+          { id: 'ai_tool', type: 'target', position: Position.Bottom, x: w * 0.8, y: h, socket: 'Tools' },
+        ]
+      : [
+          { id: 'main', type: 'target', position: Position.Top, x: w / 2, y: 0 },
+          { id: 'main', type: 'source', position: Position.Bottom, x: w * 0.3, y: h, label: 'ok' },
+          { id: 'fallback', type: 'source', position: Position.Bottom, x: w * 0.7, y: h, label: 'error' },
+          { id: 'ai_languageModel', type: 'target', position: Position.Right, x: w, y: h * 0.2, socket: 'Model' },
+          { id: 'ai_memory', type: 'target', position: Position.Right, x: w, y: h * 0.5, socket: 'Memory' },
+          { id: 'ai_tool', type: 'target', position: Position.Right, x: w, y: h * 0.8, socket: 'Tools' },
+        ]
+  }
+
+  if (cls === 'sub') {
+    const id = category === 'model' ? 'ai_languageModel' : category === 'memory' ? 'ai_memory' : 'ai_tool'
+    return lr
+      ? [{ id, type: 'source', position: Position.Top, x: w / 2, y: 0 }]
+      : [{ id, type: 'source', position: Position.Left, x: 0, y: 28 }]
+  }
 
   switch (category) {
-    case 'agent':
-      return [
-        { id: 'main', type: 'target', position: inPos, at: 0.5 },
-        { id: 'main', type: 'source', position: outPos, at: 0.36, label: 'ok' },
-        { id: 'fallback', type: 'source', position: outPos, at: 0.72, label: 'error' },
-        { id: 'ai_languageModel', type: 'target', position: attachTarget, at: AI_TARGET_AT.ai_languageModel },
-        { id: 'ai_memory', type: 'target', position: attachTarget, at: AI_TARGET_AT.ai_memory },
-        { id: 'ai_tool', type: 'target', position: attachTarget, at: AI_TARGET_AT.ai_tool },
-      ]
-    case 'model':
-      return [{ id: 'ai_languageModel', type: 'source', position: attachSource, at: 0.5 }]
-    case 'tool':
-      return [{ id: 'ai_tool', type: 'source', position: attachSource, at: 0.5 }]
-    case 'memory':
-      return [{ id: 'ai_memory', type: 'source', position: attachSource, at: 0.5 }]
     case 'condition':
-      return [
-        { id: 'main', type: 'target', position: inPos, at: 0.5 },
-        { id: 'true', type: 'source', position: outPos, at: 0.3, label: 'true' },
-        { id: 'false', type: 'source', position: outPos, at: 0.7, label: 'false' },
-      ]
+      return [inH(th / 2), outAt('true', 0, 2, 'true'), outAt('false', 1, 2, 'false')]
     case 'router':
-      return [
-        { id: 'main', type: 'target', position: inPos, at: 0.5 },
-        { id: 'route-0', type: 'source', position: outPos, at: 0.16, label: 'A3' },
-        { id: 'route-1', type: 'source', position: outPos, at: 0.39, label: 'A4' },
-        { id: 'route-2', type: 'source', position: outPos, at: 0.62, label: 'A5' },
-        { id: 'route-3', type: 'source', position: outPos, at: 0.85, label: 'A6' },
-      ]
+      return [inH(th / 2), outAt('route-0', 0, 4, 'A3'), outAt('route-1', 1, 4, 'A4'), outAt('route-2', 2, 4, 'A5'), outAt('route-3', 3, 4, 'A6')]
     case 'trigger':
-      return [{ id: 'main', type: 'source', position: outPos, at: 0.5 }]
+      return [outAt('main', 0, 1)]
     case 'stop':
     case 'webhookResponse':
-      return [{ id: 'main', type: 'target', position: inPos, at: 0.5 }]
+      return [inH(th / 2)]
     case 'stickyNote':
       return []
     default:
-      return [
-        { id: 'main', type: 'target', position: inPos, at: 0.5 },
-        { id: 'main', type: 'source', position: outPos, at: 0.5 },
-      ]
+      return [inH(th / 2), outAt('main', 0, 1)]
   }
 }
 
-/** CSS offset (percent string) of a handle along its side. */
+/** Inline position of a handle inside its node (centred by CSS). */
 export function handleStyle(spec: HandleSpec): CSSProperties {
-  const pct = `${spec.at * 100}%`
-  return spec.position === Position.Left || spec.position === Position.Right
-    ? { top: pct }
-    : { left: pct }
+  return { left: spec.x, top: spec.y }
 }
 
-/** Absolute handle bounds React Flow needs to draw edges before first measure. */
+/** Absolute handle bounds React Flow needs to draw edges before the first measure. */
 export function seededHandles(category: NodeCategory, dir: FlowDir, w: number, h: number) {
-  return handleSpecs(category, dir).map((s) => {
-    const x =
-      s.position === Position.Left ? 0 : s.position === Position.Right ? w : s.at * w
-    const y =
-      s.position === Position.Top ? 0 : s.position === Position.Bottom ? h : s.at * h
-    return {
-      id: s.id,
-      type: s.type,
-      position: s.position,
-      x,
-      y,
-      width: 8,
-      height: 8,
-    }
-  })
+  return handleSpecs(category, dir, w, h).map((s) => ({
+    id: s.id,
+    type: s.type,
+    position: s.position,
+    x: s.x - 4,
+    y: s.y - 4,
+    width: 8,
+    height: 8,
+  }))
 }
 
 export function isAttachment(category: NodeCategory): boolean {

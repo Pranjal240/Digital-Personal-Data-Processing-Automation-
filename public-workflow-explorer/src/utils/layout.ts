@@ -53,13 +53,13 @@ export const STAGE_ORDER = [
 
 const PAD_L = 44
 const PAD_R = 44
-const PAD_T = 96 // stage title + summary
+const PAD_T = 104 // stage title + summary
 const PAD_B = 48
 const CARD_MIN_W = 560
 const CARD_GAP_V = 120 // gap between stacked stage rows (room for stage-link wires)
 const CARD_GAP_H = 150 // gap between side-by-side stage columns
-const ATTACH_GAP = 36
-const FALLBACK_GAP = 56
+const ATTACH_GAP = 24
+const FALLBACK_GAP = 40
 const MASTER_H = 96
 
 interface Block {
@@ -229,8 +229,8 @@ export function applyLayout(nodes: Node[], edges: Edge[], mode: LayoutMode): Lay
     g.setDefaultEdgeLabel(() => ({}))
     g.setGraph({
       rankdir: dir,
-      nodesep: dir === 'LR' ? 52 : 64,
-      ranksep: dir === 'LR' ? 120 : 96,
+      nodesep: dir === 'LR' ? 40 : 120,
+      ranksep: dir === 'LR' ? 150 : 74,
       ranker: 'network-simplex',
       marginx: 0,
       marginy: 0,
@@ -311,7 +311,7 @@ export function applyLayout(nodes: Node[], edges: Edge[], mode: LayoutMode): Lay
   const firstCards = STAGE_ORDER.slice(0, 3).map((id) => cards[id]).filter(Boolean)
   const masterW =
     dir === 'LR'
-      ? Math.max(1100, cards['stage-01']?.w ?? 1100)
+      ? Math.max(640, cards['stage-01']?.w ?? 800)
       : Math.max(1100, firstCards.reduce((s, c) => s + c.w, 0) + CARD_GAP_H * (firstCards.length - 1))
 
   // ---- write positions ---------------------------------------------------------------------

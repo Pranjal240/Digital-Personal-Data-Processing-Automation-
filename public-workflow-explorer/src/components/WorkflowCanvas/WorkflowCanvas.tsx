@@ -113,6 +113,8 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     [bounds.maxX + 500, bounds.maxY + 500],
   ]
   const wrapRef = useRef<HTMLDivElement>(null)
+  // until the person moves the camera themselves, keep the opening frame correct as the canvas settles
+  const userMoved = useRef(false)
   const nodesRef = useRef(nodes)
   const rectsRef = useRef(stageRects)
   // keep the latest graph available to camera effects without re-running them on every step
@@ -147,7 +149,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       const minY = Math.min(...rects.map((r) => r.y)) - 240
       const maxX = Math.max(...rects.map((r) => r.x + r.w))
       const contentW = maxX - minX
-      const z = Math.max(0.45, Math.min(0.9, (el.clientWidth - 48) / contentW))
+      const z = Math.max(0.45, Math.min(0.9, (Math.max(el.clientWidth, 320) - 48) / contentW))
       setViewport({ x: 24 - minX * z, y: 20 - minY * z, zoom: z }, { duration })
     },
     [fitView, setViewport]
@@ -155,6 +157,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
 
   // camera for a new view or first paint
   useEffect(() => {
+    userMoved.current = false
     const t = window.setTimeout(() => focusStart(layoutMode === 'free' ? 0 : 450), 140)
     return () => window.clearTimeout(t)
   }, [layoutMode, focusStart])
@@ -189,6 +192,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       window.clearTimeout(t)
       t = window.setTimeout(() => {
         if (focusRef.current) centerOn(focusRef.current, 0.8, 250)
+        else if (!userMoved.current) focusStart(0)
       }, 80)
     })
     ro.observe(el)
@@ -196,7 +200,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       ro.disconnect()
       window.clearTimeout(t)
     }
-  }, [centerOn])
+  }, [centerOn, focusStart])
 
   useEffect(() => {
     const onFit = () => fitView({ padding: 0.1, duration: 500 })
@@ -231,6 +235,9 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         defaultViewport={{ x: 24, y: 24, zoom: 0.7 }}
         minZoom={0.04}
         maxZoom={2.2}
+        onMoveStart={(e) => {
+          if (e) userMoved.current = true
+        }}
         translateExtent={extent}
         proOptions={{ hideAttribution: true }}
       >

@@ -3,20 +3,20 @@
  * © 2026 Pranjal (Pranjal240). All rights reserved.
  * Licensed under the MIT License.
  *
- * One node component for every kind. The outline, the readout and the sockets are chosen from the
- * real node, so an agent looks like a module with three sockets, a database like a store, a
- * decision like a gate. State is expressed through data attributes and styled in CSS.
+ * n8n-style nodes: an icon tile with the name underneath, a wide agent card with three sockets,
+ * and round icons for models, memory and tools. State is expressed with data attributes and styled
+ * in CSS, so nothing moves: only colour, ring and opacity change.
  */
 
 import React, { memo } from 'react'
 import { Handle, NodeToolbar, Position, useStore } from '@xyflow/react'
-import { Play, Check, X, Hourglass, LifeBuoy, RefreshCw, GitFork, ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight } from 'lucide-react'
+import { Play, Check, X, Hourglass, LifeBuoy, RefreshCw, GitFork, ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight, Bot } from 'lucide-react'
 import type { WorkflowNode } from '../../../types/workflow'
-import { handleSpecs, handleStyle, type FlowDir } from '../../../utils/nodeGeometry'
+import { handleSpecs, handleStyle, shapeClass, tileHeight, LABEL_W, type FlowDir } from '../../../utils/nodeGeometry'
 import { nodeFacts } from '../../../utils/nodeFacts'
-import { decor, outline, shapeKind } from '../../../utils/nodeShapes'
-import { nodeCode, socketsOf } from '../../../utils/graphData'
+import { socketsOf } from '../../../utils/graphData'
 import { useWorkflowActions } from '../WorkflowActionsContext'
+import { AGENT_BADGE, FALLBACK_BADGE, iconFor } from './NodeIcons'
 
 export interface WfNodeData {
   raw: WorkflowNode
@@ -35,101 +35,212 @@ export interface WfNodeData {
 
 const KIND: Record<string, string> = {
   webhook: 'Webhook',
-  code: 'JS code',
-  postgres: 'PostgreSQL',
-  httpRequest: 'HTTP call',
+  code: 'Code',
+  postgres: 'Postgres',
+  httpRequest: 'HTTP Request',
   if: 'If',
   switch: 'Switch',
   gmail: 'Gmail',
-  wait: 'Wait / form',
-  respondToWebhook: 'Respond',
-  stopAndError: 'Stop + error',
-  errorTrigger: 'Error trigger',
-  toolCode: 'Agent tool',
-  memoryPostgresChat: 'Chat memory',
-  lmChatGoogleGemini: 'LLM / Gemini',
-  lmChatOpenRouter: 'LLM / OpenRouter',
-  agent: 'Agent',
+  wait: 'Wait',
+  respondToWebhook: 'Respond to Webhook',
+  stopAndError: 'Stop and Error',
+  errorTrigger: 'Error Trigger',
+  toolCode: 'Code Tool',
+  memoryPostgresChat: 'Postgres Chat Memory',
+  lmChatGoogleGemini: 'Google Gemini Chat Model',
+  lmChatOpenRouter: 'OpenRouter Chat Model',
 }
 
 const STATE: Record<string, { label: string; icon: React.ReactNode }> = {
-  active: { label: 'Running', icon: null },
-  done: { label: 'Done', icon: <Check size={10} aria-hidden /> },
-  failed: { label: 'Failed', icon: <X size={10} aria-hidden /> },
-  recovered: { label: 'Fallback', icon: <LifeBuoy size={10} aria-hidden /> },
-  waiting: { label: 'Waiting', icon: <Hourglass size={10} aria-hidden /> },
+  active: { label: 'Running', icon: <Play size={9} aria-hidden fill="currentColor" /> },
+  done: { label: 'Done', icon: <Check size={11} aria-hidden strokeWidth={3} /> },
+  failed: { label: 'Failed', icon: <X size={11} aria-hidden strokeWidth={3} /> },
+  recovered: { label: 'Fallback', icon: <LifeBuoy size={11} aria-hidden strokeWidth={2.5} /> },
+  waiting: { label: 'Waiting', icon: <Hourglass size={10} aria-hidden strokeWidth={2.5} /> },
   used: { label: 'In use', icon: null },
 }
 
-const short = (s?: string, n = 16) => (!s ? '' : s.length > n ? s.slice(0, n - 1) + '…' : s)
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
 function accentClass(raw: WorkflowNode): string {
   if (raw._meta.category === 'agent') return `acc-a${(raw._meta.agentId || 'A0').replace(/\D/g, '') || 0}`
   return `acc-${raw._meta.category}`
 }
 
+/** The one line of detail under a node name. */
+function detail(raw: WorkflowNode, facts: ReturnType<typeof nodeFacts>): string {
+  const t = raw.type.split('.').pop() || ''
+  if (t === 'code') return `${facts.loc ?? 0} lines of JS`
+  if (t === 'postgres') return facts.meta.find((m) => m.k === 'tbl')?.v ?? 'SQL query'
+  if (t === 'switch') return `${facts.meta.find((m) => m.k === 'rules')?.v ?? ''} routes`
+  if (t === 'wait') return 'resumes on form'
+  if (t === 'gmail') return 'send email'
+  return facts.lines[0] ?? ''
+}
+
 export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
   const { raw, width: w, height: h, flowDir } = data
   const cat = raw._meta.category
-  const specs = handleSpecs(cat, flowDir)
-  const kind = shapeKind(cat, raw.type)
+  const cls = shapeClass(cat)
+  const specs = handleSpecs(cat, flowDir, w, h)
   const facts = nodeFacts(raw)
+  const icon = iconFor(raw)
   const t = raw.type.split('.').pop() || ''
-  const isAgent = cat === 'agent'
-  const isFallback = isAgent && raw.name.toLowerCase().startsWith('fallback')
+  const th = tileHeight(cat)
   const st = data.flow ? STATE[data.flow] : undefined
   const running = data.flow === 'active' || data.flow === 'waiting'
+  const isTrigger = cat === 'trigger'
 
-  const agentId = raw._meta.agentId || ''
-  const code = isAgent ? (isFallback ? `FB${agentId.replace(/\D/g, '')}` : agentId) : nodeCode(raw.id)
-  const title = isAgent
-    ? isFallback
-      ? `Fallback agent ${agentId.replace(/\D/g, '')}`
-      : raw.name.replace(/^Agent \d+:\s*/, '')
-    : raw.name.replace(/^(IF|Switch|Postgres|FastAPI|Gmail|Wait|Webhook|Respond|Tool|Stop and Error):\s*/, '')
-  const kindLabel = isAgent ? (isFallback ? 'Fallback agent' : 'Agent') : KIND[t] || t
+  const stateBadge = st && data.flow !== 'used' && (
+    <span className="nd__badge" data-s={data.flow} title={st.label}>
+      {st.icon}
+      <span className="sr-only">{st.label}</span>
+    </span>
+  )
+  const guards = !st && (facts.retry || facts.errorOut) && (
+    <span className="nd__guards">
+      {facts.retry ? <RefreshCw size={10} aria-label={`Retries up to ${facts.retry} times`} /> : null}
+      {facts.errorOut ? <GitFork size={10} aria-label="Has an error output" /> : null}
+    </span>
+  )
 
-  const sk = isAgent ? socketsOf(raw.id) : null
-  const modelName = sk?.model ? nodeFacts(sk.model).lines[0] : ''
+  const handles = specs.map((s) => (
+    <Handle
+      key={`${s.type}-${s.id}`}
+      type={s.type}
+      id={s.id}
+      position={s.position}
+      style={handleStyle(s)}
+      className={`hd hd--${s.id}${s.socket ? ' hd--socket' : ''}`}
+      isConnectable={false}
+    />
+  ))
 
-  const maxLines = h >= 124 ? 3 : 2
-  const lines = isAgent ? [] : facts.lines.slice(0, kind === 'decision' && t === 'switch' ? 4 : maxLines)
+  const rootProps = {
+    className: `nd ${accentClass(raw)}`,
+    style: { width: w, height: h, ['--step-ms' as string]: `${data.stepMs ?? 1800}ms` } as React.CSSProperties,
+    'data-shape': cls,
+    'data-selected': data.selected ? 'true' : undefined,
+    'data-trace': data.trace ?? undefined,
+    'data-trace-off': data.traceOn && !data.trace && !data.selected ? 'true' : undefined,
+    'data-dim': data.dimmed ? 'true' : undefined,
+    'data-flow': data.flow,
+    'aria-label': `${raw.name}. ${raw._meta.stage.shortName}`,
+  }
 
+  // ------------------------------------------------------------------ agent card -----------------
+  if (cls === 'agent') {
+    const isFallback = raw.name.toLowerCase().startsWith('fallback')
+    const agentId = raw._meta.agentId || 'A0'
+    const Badge = isFallback ? FALLBACK_BADGE : AGENT_BADGE[agentId] ?? Bot
+    const sk = socketsOf(raw.id)
+    const model = sk.model ? nodeFacts(sk.model).lines[0] : ''
+    const title = isFallback ? `Fallback for ${agentId}` : raw.name.replace(/^Agent \d+:\s*/, '')
+
+    return (
+      <div {...rootProps} data-fallback={isFallback ? 'true' : undefined}>
+        <NodeActions id={raw.id} visible={!!data.selected} />
+        {handles}
+        <div className="nd__card">
+          <div className="nd__aicon" aria-hidden>
+            <Bot size={30} strokeWidth={1.8} />
+            <span className="nd__abadge">
+              <Badge size={11} strokeWidth={2.4} />
+            </span>
+          </div>
+          <div className="nd__atext">
+            <div className="nd__tag">
+              {isFallback ? 'Fallback agent' : 'AI Agent'} <b>{agentId}</b>
+            </div>
+            <div className="nd__atitle" title={raw.name}>
+              {title}
+            </div>
+            <div className="nd__sub" title={model}>
+              {clip(model.replace(/^.*\//, ''), 30) || 'no model'}
+            </div>
+          </div>
+          {specs
+            .filter((s) => s.socket)
+            .map((s) => (
+              <span
+                key={s.id}
+                className="nd__sock"
+                style={
+                  flowDir === 'LR'
+                    ? { left: s.x, bottom: 9, transform: 'translateX(-50%)' }
+                    : { right: 12, top: s.y, transform: 'translateY(-50%)' }
+                }
+              >
+                {s.socket}
+              </span>
+            ))}
+          {stateBadge}
+          {guards}
+          {running && (
+            <div className="nd__bar" aria-hidden>
+              <i key={`${data.flow}-${data.flowVisits}`} />
+            </div>
+          )}
+        </div>
+        {specs
+          .filter((s) => s.type === 'source' && s.label)
+          .map((s) => (
+            <span
+              key={`l-${s.id}`}
+              className="nd-port"
+              style={flowDir === 'LR' ? { left: w + 8, top: s.y - 15 } : { left: s.x, top: h + 6, transform: 'translateX(-50%)' }}
+            >
+              {s.label}
+            </span>
+          ))}
+      </div>
+    )
+  }
+
+  // ------------------------------------------------------------------ round sub node -------------
+  if (cls === 'sub') {
+    const kindLabel = KIND[t] ?? 'Node'
+    return (
+      <div {...rootProps}>
+        <NodeActions id={raw.id} visible={!!data.selected} />
+        {handles}
+        <div className="nd__tile nd__tile--round" style={{ left: (w - 56) / 2, width: 56, height: 56 }}>
+          {icon.node(26)}
+          {stateBadge}
+          {running && (
+            <div className="nd__bar" aria-hidden>
+              <i key={`${data.flow}-${data.flowVisits}`} />
+            </div>
+          )}
+        </div>
+        <div className="nd__label" style={{ top: 56 + 8, width: LABEL_W, left: (w - LABEL_W) / 2 }}>
+          <div className="nd__title" title={raw.name}>
+            {kindLabel}
+          </div>
+          <div className="nd__sub" title={facts.lines[0]}>
+            {clip(facts.lines[0] ?? '', 26)}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ------------------------------------------------------------------ icon tile ------------------
+  const title = raw.name.replace(/^(IF|Switch|Postgres|FastAPI|Gmail|Wait|Webhook|Respond|Stop and Error):\s*/, '')
   return (
-    <div
-      className={`nd ${accentClass(raw)}`}
-      style={{ width: w, height: h, ['--step-ms' as string]: `${data.stepMs ?? 1800}ms` }}
-      data-selected={data.selected ? 'true' : undefined}
-      data-trace={data.trace ?? undefined}
-      data-trace-off={data.traceOn && !data.trace && !data.selected ? 'true' : undefined}
-      data-dim={data.dimmed ? 'true' : undefined}
-      data-flow={data.flow}
-      data-gate={kind === 'gate' ? 'true' : undefined}
-      aria-label={`${raw.name}. ${raw._meta.stage.shortName}`}
-    >
+    <div {...rootProps} data-trigger={isTrigger ? 'true' : undefined}>
       <NodeActions id={raw.id} visible={!!data.selected} />
-
-      <svg className="nd__shape" viewBox={`0 0 ${w} ${h}`} aria-hidden>
-        <path className="nd__halo" d={outline(kind, w, h)} />
-        <path className="nd__fill" d={outline(kind, w, h)} />
-        {decor(kind, w, h).map((d, i) => (
-          <path key={i} className="nd__decor" d={d} />
-        ))}
-        <path className="nd__line" d={outline(kind, w, h)} />
-        {kind !== 'module' && kind !== 'script' && <rect x={0} y={0} width={0} height={0} />}
-      </svg>
-
-      {specs.map((s) => (
-        <Handle
-          key={`${s.type}-${s.id}`}
-          type={s.type}
-          id={s.id}
-          position={s.position}
-          style={handleStyle(s)}
-          className={`hd hd--${s.id}`}
-          isConnectable={false}
-        />
-      ))}
+      {handles}
+      <div className="nd__tile" style={{ width: w, height: th }}>
+        {icon.node(cls === 'tile-tall' ? 34 : 30)}
+        {stateBadge}
+        {guards}
+        {running && (
+          <div className="nd__bar" aria-hidden>
+            <i key={`${data.flow}-${data.flowVisits}`} />
+          </div>
+        )}
+      </div>
 
       {specs
         .filter((s) => s.type === 'source' && s.label)
@@ -137,91 +248,20 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
           <span
             key={`l-${s.id}`}
             className="nd-port"
-            style={
-              flowDir === 'LR'
-                ? { right: kind === 'decision' ? 16 : 11, top: `${s.at * 100}%`, transform: 'translateY(-50%)' }
-                : { bottom: 8, left: `${s.at * 100}%`, transform: 'translateX(-50%)' }
-            }
+            style={flowDir === 'LR' ? { left: w + 9, top: s.y - 15 } : { left: s.x, top: th + 6, transform: 'translateX(-50%)' }}
           >
             {s.label}
           </span>
         ))}
 
-      <div className="nd__body" style={{ paddingLeft: kind === 'script' ? 38 : kind === 'module' ? 22 : kind === 'entry' ? 24 : 14, paddingRight: kind === 'call' ? 24 : kind === 'decision' ? 34 : 16 }}>
-        <div className="nd__head">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="nd__id">{code}</span>
-            <span className="nd__kind">{kindLabel}</span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {st && (
-              <span className="nd__state" data-s={data.flow}>
-                {st.icon}
-                {st.label}
-                {(data.flowVisits ?? 0) > 1 ? ` x${data.flowVisits}` : ''}
-              </span>
-            )}
-            {!st && (facts.retry || facts.errorOut) && (
-              <span className="nd__glyphs">
-                {facts.retry ? (
-                  <span title={`Retries up to ${facts.retry} times`}>
-                    <RefreshCw size={11} aria-label={`Retries up to ${facts.retry} times`} />
-                  </span>
-                ) : null}
-                {facts.errorOut ? (
-                  <span title="Has an error output">
-                    <GitFork size={11} aria-label="Has an error output" />
-                  </span>
-                ) : null}
-              </span>
-            )}
-          </div>
-        </div>
-
+      <div className="nd__label" style={{ top: th + 8, width: LABEL_W, left: (w - LABEL_W) / 2 }}>
         <div className="nd__title" title={raw.name}>
           {title}
         </div>
-
-        {lines.map((l, i) => (
-          <div key={i} className={`nd__code ${i > 0 && kind !== 'decision' ? 'nd__code--dim' : ''}`} title={l}>
-            {kind === 'script' ? <span style={{ color: 'var(--ink-3)', marginRight: 6 }}>{i + 1}</span> : null}
-            {l}
-          </div>
-        ))}
-
-        {isAgent && sk && (
-          <div className="nd__slots">
-            <div className="nd__slot" data-on={data.flow === 'active' || data.flow === 'recovered' ? 'true' : undefined}>
-              model
-              <b title={modelName}>{short(modelName.replace(/^.*\//, ''), 14) || '-'}</b>
-            </div>
-            <div className="nd__slot">
-              memory
-              <b>{sk.memory ? `${nodeFacts(sk.memory).meta[0]?.v ?? 'scoped'}` : 'none'}</b>
-            </div>
-            <div className="nd__slot">
-              tools
-              <b>{sk.tools.length ? `${sk.tools.length} attached` : 'none'}</b>
-            </div>
-          </div>
-        )}
-
-        {!isAgent && facts.meta.length > 0 && lines.length < 3 && (
-          <div className="nd__meta">
-            {facts.meta.slice(0, 2).map((m) => (
-              <span key={m.k}>
-                {m.k} <b>{m.v}</b>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {running && (
-        <div className="nd__bar" aria-hidden>
-          <i key={`${data.flow}-${data.flowVisits}`} />
+        <div className="nd__sub" title={KIND[t] ?? ''}>
+          {clip(detail(raw, facts) || KIND[t] || '', 28)}
         </div>
-      )}
+      </div>
     </div>
   )
 })

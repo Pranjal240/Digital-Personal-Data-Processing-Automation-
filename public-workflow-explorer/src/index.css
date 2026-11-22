@@ -349,7 +349,7 @@ button:disabled {
 .dark .acc-other { --accent: #adb5bd; }
 
 /* ------------------------------------------------------------------------------------------
-   Nodes: an SVG silhouette under a text layer
+   Nodes, n8n style: icon tile + label, agent card with sockets, round sub nodes
    ------------------------------------------------------------------------------------------ */
 .react-flow__node {
   visibility: visible !important;
@@ -357,177 +357,189 @@ button:disabled {
 .nd {
   position: relative;
   color: var(--ink);
-  --stroke: var(--hair-strong);
-  --stroke-w: 1.25px;
-  --fill: var(--surface);
+  --ring: var(--hair-strong);
+  --ring-w: 1.5px;
+  --halo: transparent;
+  --accent-ink: #ffffff;
   transition: opacity var(--dur) var(--ease);
 }
-.nd__shape {
+.dark .nd {
+  --accent-ink: #0c0f13;
+}
+
+.nd__tile,
+.nd__card {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.nd__fill {
-  fill: var(--fill);
-  stroke: none;
-}
-.nd__line {
-  fill: none;
-  stroke: var(--stroke);
-  stroke-width: var(--stroke-w);
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-  transition: stroke var(--dur) var(--ease), stroke-width var(--dur) var(--ease);
-}
-.nd__decor {
-  fill: none;
-  stroke: var(--hair-strong);
-  stroke-width: 1px;
-  vector-effect: non-scaling-stroke;
-  opacity: 0.55;
-}
-.nd__halo {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 6px;
-  vector-effect: non-scaling-stroke;
-  stroke-linejoin: round;
-  transition: stroke var(--dur) var(--ease);
-}
-.nd__band {
-  position: absolute;
-  left: 0;
   top: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--accent);
-  clip-path: inset(0);
-}
-.nd:hover {
-  --stroke: var(--accent);
-}
-.nd[data-gate="true"] .nd__line {
-  stroke-dasharray: 5 3;
-}
-
-.nd[data-trace="attached"] { --stroke: var(--accent); --stroke-w: 2px; }
-.nd[data-trace="up"] { --stroke: var(--up); --stroke-w: 2.25px; }
-.nd[data-trace="down"] { --stroke: var(--down); --stroke-w: 2.25px; }
-.nd[data-selected="true"] { --stroke: var(--ink); --stroke-w: 2.5px; }
-.nd[data-selected="true"] .nd__halo { stroke: color-mix(in srgb, var(--signal) 45%, transparent); }
-
-.nd[data-dim="true"],
-.nd[data-trace-off="true"] { opacity: 0.32; }
-.nd[data-flow="idle"] { opacity: 0.5; }
-
-.nd[data-flow="active"] { --stroke: var(--run); --stroke-w: 2.5px; }
-.nd[data-flow="active"] .nd__halo { stroke: color-mix(in srgb, var(--run) 40%, transparent); }
-.nd[data-flow="done"] { --stroke: var(--ok); --stroke-w: 1.75px; }
-.nd[data-flow="failed"] { --stroke: var(--fail); --stroke-w: 2.5px; }
-.nd[data-flow="failed"] .nd__halo { stroke: color-mix(in srgb, var(--fail) 40%, transparent); }
-.nd[data-flow="recovered"] { --stroke: var(--warn); --stroke-w: 2.5px; }
-.nd[data-flow="recovered"] .nd__halo { stroke: color-mix(in srgb, var(--warn) 40%, transparent); }
-.nd[data-flow="waiting"] { --stroke: var(--wait); --stroke-w: 2.5px; }
-.nd[data-flow="waiting"] .nd__halo { stroke: color-mix(in srgb, var(--wait) 40%, transparent); }
-.nd[data-flow="used"] { --stroke: var(--accent); --stroke-w: 1.75px; }
-
-.nd__body {
-  position: relative;
-  z-index: 1;
   box-sizing: border-box;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 14px 9px 14px;
-  min-width: 0;
+  background: var(--surface);
+  border: var(--ring-w) solid var(--ring);
+  box-shadow: 0 0 0 4px var(--halo);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-width var(--dur) var(--ease);
 }
-.nd__head {
+.nd__tile {
+  left: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 16px;
+  justify-content: center;
+  border-radius: 14px;
 }
-.nd__id {
-  font: 700 10px/1 var(--font-mono);
-  letter-spacing: 0.06em;
-  color: var(--accent);
-  white-space: nowrap;
+.nd[data-trigger="true"] .nd__tile {
+  border-radius: 34px 14px 14px 34px;
 }
-.nd__kind {
-  font: 600 9.5px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.nd__tile--round {
+  border-radius: 50%;
+}
+.nd__card {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 14px;
+}
+.nd[data-fallback="true"] .nd__card {
+  border-style: dashed;
+}
+.nd:hover {
+  --ring: var(--accent, var(--ink-3));
+}
+
+/* label under tiles and round nodes */
+.nd__label {
+  position: absolute;
+  text-align: center;
+  pointer-events: none;
 }
 .nd__title {
-  font: 600 13px/1.25 var(--font-sans);
+  font: 600 12.5px/1.25 var(--font-sans);
   color: var(--ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.nd__code {
-  font: 400 10px/1.4 var(--font-mono);
-  color: var(--ink-2);
+.nd__sub {
+  margin-top: 2px;
+  font: 400 10px/1.3 var(--font-mono);
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.nd__code--dim {
-  color: var(--ink-3);
-}
-.nd__meta {
-  margin-top: auto;
+
+/* agent card */
+.nd__aicon {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  font: 500 9.5px/1.2 var(--font-mono);
+  align-items: center;
+  justify-content: center;
+}
+.nd__abadge {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nd__atext {
+  position: absolute;
+  left: 82px;
+  right: 14px;
+  top: 13px;
+  min-width: 0;
+}
+.nd__tag {
+  font: 600 9.5px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--ink-3);
 }
-.nd__meta b {
-  color: var(--ink-2);
-  font-weight: 600;
+.nd__tag b {
+  color: var(--accent);
+  font-weight: 700;
 }
-.nd__glyphs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--ink-3);
+.nd__atitle {
+  margin-top: 5px;
+  font: 700 14px/1.2 var(--font-sans);
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.nd__glyphs svg {
-  display: block;
-}
-.nd__state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 700 9.5px/1 var(--font-mono);
+.nd__sock {
+  position: absolute;
+  font: 600 9px/1 var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  white-space: nowrap;
+  color: var(--ink-3);
+  pointer-events: none;
 }
-.nd__state[data-s="active"] { color: var(--run); }
-.nd__state[data-s="done"] { color: var(--ok); }
-.nd__state[data-s="failed"] { color: var(--fail); }
-.nd__state[data-s="recovered"] { color: var(--warn); }
-.nd__state[data-s="waiting"] { color: var(--wait); }
-.nd__state[data-s="used"] { color: var(--ink-3); }
+
+/* state, trace and filter styling */
+.nd[data-trace="attached"] { --ring: var(--accent); --ring-w: 2px; }
+.nd[data-trace="up"] { --ring: var(--up); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--up) 22%, transparent); }
+.nd[data-trace="down"] { --ring: var(--down); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--down) 22%, transparent); }
+.nd[data-selected="true"] { --ring: var(--ink); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--signal) 40%, transparent); }
+.nd[data-dim="true"],
+.nd[data-trace-off="true"] { opacity: 0.3; }
+.nd[data-flow="idle"] { opacity: 0.45; }
+.nd[data-flow="active"] { --ring: var(--run); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--run) 30%, transparent); }
+.nd[data-flow="done"] { --ring: var(--ok); --ring-w: 2px; }
+.nd[data-flow="failed"] { --ring: var(--fail); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--fail) 30%, transparent); }
+.nd[data-flow="recovered"] { --ring: var(--warn); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--warn) 30%, transparent); }
+.nd[data-flow="waiting"] { --ring: var(--wait); --ring-w: 2.5px; --halo: color-mix(in srgb, var(--wait) 30%, transparent); }
+.nd[data-flow="used"] { --ring: var(--accent); --ring-w: 2px; }
+
+.nd__badge {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border: 2px solid var(--bg);
+  background: var(--ink-3);
+  z-index: 3;
+}
+.dark .nd__badge { color: #0c0f13; }
+.nd__badge[data-s="active"] { background: var(--run); }
+.nd__badge[data-s="done"] { background: var(--ok); }
+.nd__badge[data-s="failed"] { background: var(--fail); }
+.nd__badge[data-s="recovered"] { background: var(--warn); }
+.nd__badge[data-s="waiting"] { background: var(--wait); }
+.nd__guards {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  display: inline-flex;
+  gap: 3px;
+  color: var(--ink-3);
+}
 
 .nd__bar {
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: 8px;
+  right: 8px;
   bottom: 5px;
-  height: 2px;
+  height: 3px;
   background: color-mix(in srgb, var(--run) 25%, transparent);
   overflow: hidden;
   pointer-events: none;
@@ -562,48 +574,24 @@ button:disabled {
   z-index: 2;
 }
 
-/* agent sockets */
-.nd__slots {
-  margin-top: auto;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0;
-  border-top: 1px solid var(--hair);
-  padding-top: 6px;
-}
-.nd__slot {
-  font: 600 9px/1.2 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-right: 6px;
-  min-width: 0;
-}
-.nd__slot b {
-  font: 600 10px/1.2 var(--font-mono);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nd__slot[data-on="true"] b {
-  color: var(--run);
-}
-
-/* handles: small squares, port colour by role */
+/* handles: small dots; agent sockets are diamonds */
 .react-flow__handle.hd {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   min-width: 0;
   min-height: 0;
-  border-radius: 1px;
-  border: 1.5px solid var(--bg);
+  border-radius: 50%;
+  border: 2px solid var(--surface);
   background: var(--edge);
+  transform: translate(-50%, -50%) !important;
+  right: auto !important;
+  bottom: auto !important;
+}
+.react-flow__handle.hd--socket {
+  border-radius: 1px;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg) !important;
 }
 .react-flow__handle.hd--fallback { background: var(--warn); }
 .react-flow__handle.hd--true { background: var(--ok); }
@@ -908,9 +896,9 @@ button:disabled {
 .legacy [class*="bg-teal-50"] { background-color: var(--surface-2) !important; }
 .dark .legacy [class*="dark:bg-"] { background-color: var(--surface-2) !important; }
 .legacy [class*="bg-slate-900"]:not([class*="dark:bg-slate-900"]):not([class*="bg-slate-900/"]) { background-color: #12161c !important; color: #d8dee9 !important; }
-.legacy [class*="bg-indigo-600"],
-.legacy [class*="bg-indigo-500"],
-.legacy [class*="bg-amber-600"] { background-color: var(--signal) !important; color: var(--signal-ink) !important; }
+.legacy [class~="bg-indigo-600"],
+.legacy [class~="bg-indigo-500"],
+.legacy [class~="bg-amber-600"] { background-color: var(--signal) !important; color: var(--signal-ink) !important; }
 .legacy [class*="text-slate-"],
 .legacy [class*="text-neutral-"],
 .legacy [class*="text-gray-"] { color: var(--ink-2) !important; }
@@ -929,7 +917,7 @@ button:disabled {
 .legacy [class*="text-red-"] { color: var(--fail) !important; }
 .legacy h1, .legacy h2, .legacy h3, .legacy h4,
 .legacy [class*="font-bold"][class*="text-slate-"] { color: var(--ink) !important; }
-.legacy [class*="bg-indigo-600"] *, .legacy [class*="bg-indigo-500"] * { color: inherit !important; }
+.legacy [class~="bg-indigo-600"] *, .legacy [class~="bg-indigo-500"] * { color: inherit !important; }
 .legacy [class*="bg-slate-900"]:not([class*="dark:bg-slate-900"]) * { color: inherit !important; }
 .legacy button:hover { filter: none; }
 .legacy [class*="hover:bg-"]:hover { background-color: var(--surface-3) !important; }

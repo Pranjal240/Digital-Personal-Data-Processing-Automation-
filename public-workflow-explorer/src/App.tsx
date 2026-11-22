@@ -155,9 +155,15 @@ function WorkflowExplorerApp() {
       }
     }
     apply()
-    linkReady.current = true
+    // start writing the URL only after the state from the link has been applied
+    const ready = window.setTimeout(() => {
+      linkReady.current = true
+    }, 0)
     window.addEventListener('hashchange', apply)
-    return () => window.removeEventListener('hashchange', apply)
+    return () => {
+      window.clearTimeout(ready)
+      window.removeEventListener('hashchange', apply)
+    }
     // links are applied on load and whenever the hash is edited by hand
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
