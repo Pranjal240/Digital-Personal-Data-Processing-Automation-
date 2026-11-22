@@ -153,18 +153,30 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       const minY = Math.min(...rects.map((r) => r.y)) - 240
       const maxX = Math.max(...rects.map((r) => r.x + r.w))
       const contentW = maxX - minX
-      const z = Math.max(0.45, Math.min(0.9, (Math.max(el.clientWidth, 320) - 48) / contentW))
+      const narrow = el.clientWidth < 640
+      // on a phone, a readable zoom wins over seeing the whole stage; pan or pinch to explore
+      const z = narrow ? 0.62 : Math.max(0.45, Math.min(0.9, (Math.max(el.clientWidth, 320) - 48) / contentW))
       setViewport({ x: 24 - minX * z, y: 20 - minY * z, zoom: z }, { duration })
     },
     [fitView, setViewport]
   )
 
+  // the node the camera is following, if any
+  const focusRef = useRef<string | null>(null)
+  useEffect(() => {
+    focusRef.current = flowNodeId && followCamera ? flowNodeId : selectedNodeId
+  }, [flowNodeId, followCamera, selectedNodeId])
+
   // camera for a new view or first paint
   useEffect(() => {
     userMoved.current = false
-    const t = window.setTimeout(() => focusStart(layoutMode === 'free' ? 0 : 450), 140)
+    // a link or a selection that already points at a node keeps its own framing
+    const t = window.setTimeout(() => {
+      if (focusRef.current) centerOn(focusRef.current, 0.8, 450)
+      else focusStart(layoutMode === 'free' ? 0 : 450)
+    }, 140)
     return () => window.clearTimeout(t)
-  }, [layoutMode, focusStart])
+  }, [layoutMode, focusStart, centerOn])
 
   // selected node
   useEffect(() => {
@@ -184,10 +196,6 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   }, [flowNodeId, followCamera, centerOn])
 
   // Docked panels change the canvas width. Keep the focused step centred in what is left.
-  const focusRef = useRef<string | null>(null)
-  useEffect(() => {
-    focusRef.current = flowNodeId && followCamera ? flowNodeId : selectedNodeId
-  }, [flowNodeId, followCamera, selectedNodeId])
   useEffect(() => {
     const el = wrapRef.current
     if (!el) return

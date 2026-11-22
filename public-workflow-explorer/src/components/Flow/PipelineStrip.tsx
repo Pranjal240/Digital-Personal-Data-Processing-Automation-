@@ -60,11 +60,12 @@ export const PipelineStrip: React.FC<Props> = ({ activeStageId, onSelectStage, n
             className="pstrip__cell"
             data-state={state}
             data-focus={activeStageId === id ? 'true' : undefined}
+            style={{ ['--st' as string]: `var(--st-${id.replace('stage-', '')})` }}
             onClick={() => onSelectStage(activeStageId === id ? null : id)}
             aria-pressed={activeStageId === id}
             title={`${no} ${TITLES[id]}: ${STAGE_STATS[id]?.nodes ?? 0} nodes`}
           >
-            <span className="mono block text-[10px] font-bold tracking-wider" style={{ color: 'var(--ink-3)' }}>
+            <span className="pstrip__no mono block text-[10px] font-bold tracking-wider">
               {no}
             </span>
             <span className="block text-[12px] font-semibold mt-0.5 whitespace-nowrap">{TITLES[id]}</span>

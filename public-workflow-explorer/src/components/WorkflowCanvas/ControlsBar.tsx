@@ -39,7 +39,7 @@ const Sep = () => <span className="w-px h-6 shrink-0" style={{ background: 'var(
 export const ControlsBar: React.FC<ControlsBarProps> = (p) => (
   <div
     className="panel panel--pop absolute left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 p-1.5 overflow-x-auto no-scrollbar"
-    style={{ bottom: 12, maxWidth: 'calc(100% - 16px)' }}
+    style={{ bottom: 'calc(12px + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 16px)' }}
     role="toolbar"
     aria-label="Canvas controls"
   >

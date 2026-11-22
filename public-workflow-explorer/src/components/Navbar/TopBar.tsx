@@ -8,6 +8,8 @@ import React from 'react'
 import { Search, Sun, Moon, Maximize2, Minimize2, Download, Menu, CircleHelp } from 'lucide-react'
 import { Logo } from '../brand/Logo'
 
+const STAGE_IDS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '09b', '10', '11', '12']
+
 const GithubMark = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
     <path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49v-1.7c-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.9.85.09-.67.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.72 0 0 .84-.28 2.75 1.05a9.4 9.4 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9v2.82c0 .27.18.59.69.49A10.03 10.03 0 0 0 22 12.25C22 6.58 17.52 2 12 2z" />
@@ -41,17 +43,23 @@ export const TopBar: React.FC<Props> = ({
   onToggleTheme,
   onDownloadWorkflow,
 }) => (
+  <div className="shrink-0 z-50">
+  <div className="topstripe" aria-hidden>
+    {STAGE_IDS.map((id) => (
+      <i key={id} style={{ background: `var(--st-${id})` }} />
+    ))}
+  </div>
   <header
-    className="flex items-center gap-3 px-3 h-12 shrink-0 border-b z-50"
+    className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 h-12 border-b"
     style={{ background: 'var(--surface)', borderColor: 'var(--hair-strong)' }}
   >
     <button className="btn btn--icon btn--ghost md:hidden" onClick={onToggleSidebar} aria-label="Open index">
       <Menu size={18} aria-hidden />
     </button>
 
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center gap-2.5 shrink-0">
       <Logo size={28} />
-      <div className="min-w-0 leading-none">
+      <div className="min-w-0 leading-none hidden sm:block">
         <div className="text-[14px] font-bold tracking-tight whitespace-nowrap">DPDP Explorer</div>
         <div className="mono text-[9.5px] mt-1 hidden sm:block tracking-wider" style={{ color: 'var(--ink-3)' }}>
           N8N MULTI-AGENT WORKFLOW
@@ -79,7 +87,7 @@ export const TopBar: React.FC<Props> = ({
     >
       <span className="flex items-center gap-2 min-w-0">
         <Search size={14} aria-hidden />
-        <span className="truncate">Search nodes, agents, scenarios</span>
+        <span className="truncate"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search nodes, agents, scenarios</span></span>
       </span>
       <span className="hidden sm:flex gap-1">
         <span className="kbd">Ctrl</span>
@@ -110,4 +118,5 @@ export const TopBar: React.FC<Props> = ({
       </button>
     </div>
   </header>
+  </div>
 )

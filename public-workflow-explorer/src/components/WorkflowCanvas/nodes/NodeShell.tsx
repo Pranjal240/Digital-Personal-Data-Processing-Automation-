@@ -282,7 +282,7 @@ const NodeActions: React.FC<{ id: string; visible: boolean }> = ({ id, visible }
   return (
     <NodeToolbar isVisible={visible} position={Position.Top} offset={10 + 10 * k}>
       <div
-        className="panel panel--pop nodrag nopan"
+        className="panel panel--pop nodrag nopan max-sm:hidden"
         style={{ display: 'flex', gap: 6, padding: 5, transform: `scale(${k})`, transformOrigin: 'bottom center' }}
         role="toolbar"
         aria-label="Path actions"

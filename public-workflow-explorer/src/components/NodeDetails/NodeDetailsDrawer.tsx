@@ -122,7 +122,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
 
   return (
     <aside
-      className="panel legacy flex flex-col min-h-0 w-full h-[52%] lg:h-auto lg:w-[460px] shrink-0 order-3 border-t lg:border-t-0 lg:border-l z-40"
+      className={`panel legacy drawer-accent ${node._meta.category === 'agent' ? `acc-a${(node._meta.agentId || 'A0').replace(/\D/g, '') || 0}` : `acc-${node._meta.category}`} flex flex-col min-h-0 w-full h-[52%] lg:h-auto lg:w-[460px] shrink-0 order-3 border-t lg:border-t-0 lg:border-l z-40`}
       style={{ boxShadow: 'none', borderRadius: 0 }}
       aria-label={`Details for ${node.name}`}
     >

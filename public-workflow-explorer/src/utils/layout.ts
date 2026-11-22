@@ -73,8 +73,6 @@ interface Block {
 
 const catOf = (n: Node): NodeCategory => (n.data?.raw as any)?._meta?.category
 const stageOf = (n: Node): string | undefined => (n.data?.raw as any)?._meta?.stage?.id
-const wOf = (n: Node) => (n.data?.width as number) || 270
-const hOf = (n: Node) => (n.data?.height as number) || 104
 
 function withSize<T extends Node>(node: T, x: number, y: number, w: number, h: number, dir: FlowDir): Node {
   return {
@@ -89,70 +87,131 @@ function withSize<T extends Node>(node: T, x: number, y: number, w: number, h: n
 }
 
 function nativeLayout(nodes: Node[], edges: Edge[]): LayoutResult {
-  // Authored files put each fallback agent in the same row as its primary agent, so the success
-  // wire runs straight through it. Move every fallback agent, with its model, memory and tools,
-  // onto a lane below.
-  const FALLBACK_DY = 150
-  const lowered = new Set<string>()
+  // The authored n8n file keeps its stage rows and the order and spacing of the main steps.
+  // Three things are tidied so nothing runs through anything else:
+  //  1. models, memory and tools sit in a row right under their agent,
+  //  2. each fallback agent drops onto its own lane below its primary agent,
+  //  3. stage cards grow to enclose their steps and later rows move down to keep a clear gap.
+  const ATT_W = 150
+  const ATT_GAP = 24
+  const AGENT_H = sizeFor('agent', 'LR').h
+  const AGENT_W = sizeFor('agent', 'LR').w
+  const SUB_H = sizeFor('model', 'LR').h
+  const ROW_GAP = 44
+  const FALLBACK_DY = AGENT_H + ROW_GAP + SUB_H + ROW_GAP
+  const STAGE_GAP = 90
+
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const pos = new Map<string, { x: number; y: number }>()
   nodes.forEach((n) => {
-    if (catOf(n) === 'agent' && String((n.data?.raw as any)?.name || '').toLowerCase().startsWith('fallback')) lowered.add(n.id)
+    const init = n.data?.initialPosition as number[] | undefined
+    pos.set(n.id, { x: init ? init[0] : n.position.x, y: init ? init[1] : n.position.y })
   })
+  const sizeOf = (n: Node) => sizeFor(catOf(n), 'LR')
+
   // a shared tool that feeds many agents stays where it was authored
   const fanOut = new Map<string, number>()
   edges.forEach((e) => {
     if ((e.data as any)?.connectionType !== 'main') fanOut.set(e.source, (fanOut.get(e.source) || 0) + 1)
   })
+  const attachments = new Map<string, Node[]>()
+  const attached = new Set<string>()
   edges.forEach((e) => {
     const t = (e.data as any)?.connectionType
-    if (t && t !== 'main' && lowered.has(e.target) && fanOut.get(e.source) === 1) lowered.add(e.source)
+    if (!t || t === 'main' || fanOut.get(e.source) !== 1) return
+    const src = byId.get(e.source)
+    const tgt = byId.get(e.target)
+    if (!src || !tgt || catOf(tgt) !== 'agent') return
+    attachments.set(tgt.id, [...(attachments.get(tgt.id) || []), src])
+    attached.add(src.id)
   })
-  const at = (n: Node) => {
-    const init = n.data?.initialPosition as number[] | undefined
-    const x = init ? init[0] : n.position.x
-    const y = init ? init[1] : n.position.y
-    return { x, y: lowered.has(n.id) ? y + FALLBACK_DY : y }
-  }
+  const order: Record<string, number> = { model: 0, memory: 1, tool: 2 }
 
-  // The authored stage notes are sometimes smaller than the steps placed on them.
-  // Keep every node where it was authored and grow the card until it encloses them.
-  const reach: Record<string, { minX: number; maxX: number; maxY: number }> = {}
-  nodes.forEach((n) => {
-    if (n.type === 'stickyGroup') return
-    const sid = stageOf(n)
-    if (!sid) return
-    const p = at(n)
-    const r = (reach[sid] ||= { minX: Infinity, maxX: -Infinity, maxY: -Infinity })
-    // a tile's name is wider than the tile and overhangs it on both sides
-    const over = wOf(n) < 100 ? 43 : 0
-    r.minX = Math.min(r.minX, p.x - over)
-    r.maxX = Math.max(r.maxX, p.x + wOf(n) + over)
-    r.maxY = Math.max(r.maxY, p.y + hOf(n))
+  // 2. fallback agents below their primary agent (keep the authored x)
+  edges.forEach((e) => {
+    const d = e.data as any
+    if (d?.connectionType !== 'main' || d?.routeIndex !== 1) return
+    const s = byId.get(e.source)
+    const t = byId.get(e.target)
+    if (!s || !t || catOf(s) !== 'agent' || catOf(t) !== 'agent') return
+    const ps = pos.get(s.id)!
+    const pt = pos.get(t.id)!
+    pos.set(t.id, { x: pt.x, y: ps.y + FALLBACK_DY })
   })
 
+  // 1. attachments in a row under their agent
+  attachments.forEach((list, agentId) => {
+    const ap = pos.get(agentId)!
+    const sorted = [...list].sort((x, y) => (order[catOf(x)] ?? 9) - (order[catOf(y)] ?? 9))
+    const total = sorted.length * ATT_W + (sorted.length - 1) * ATT_GAP
+    let x = ap.x + AGENT_W / 2 - total / 2
+    sorted.forEach((n) => {
+      pos.set(n.id, { x, y: ap.y + AGENT_H + ROW_GAP })
+      x += ATT_W + ATT_GAP
+    })
+  })
+
+  // 3. stage by stage: grow the card, then push the following rows down if they would collide
+  const ops = nodes.filter((n) => n.type !== 'stickyGroup')
   const cards: Record<string, Rect> = {}
-  const out = nodes.map((node) => {
-    const raw = node.data?.raw as any
-    const p = at(node)
-    const isSticky = node.type === 'stickyGroup'
-    if (!isSticky) return withSize(node, p.x, p.y, wOf(node), hOf(node), 'LR')
+  const nodeShift = new Map<string, number>()
+  let prevBottom = -Infinity
 
-    let x = p.x
+  STAGE_ORDER.forEach((sid) => {
+    const card = nodes.find((n) => n.type === 'stickyGroup' && stageOf(n) === sid && (n.data?.raw as any)?.name !== 'Sticky Note' && !String((n.data?.raw as any)?.name).includes('Master Overview'))
+    if (!card) return
+    const raw = card.data.raw as any
+    const cp = pos.get(card.id)!
+    let x = cp.x
     let w = raw?.parameters?.width || 1800
     let h = raw?.parameters?.height || 400
-    const isStageCard = raw?.name !== 'Sticky Note' && !raw?.name?.includes('Master Overview')
-    if (isStageCard) {
-      const sid = stageOf(node)
-      const r = sid ? reach[sid] : undefined
-      if (r) {
-        const left = Math.min(x, r.minX - 40)
-        const right = Math.max(x + w, r.maxX + 40)
-        h = Math.max(h, r.maxY + 40 - p.y)
-        w = right - left
-        x = left
-      }
-      if (sid) cards[sid] = { x, y: p.y, w, h }
+
+    const members = ops.filter((n) => stageOf(n) === sid)
+    let minX = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    members.forEach((n) => {
+      const p = pos.get(n.id)!
+      const sz = sizeOf(n)
+      const over = sz.w < 100 ? 43 : 0 // a tile's name is wider than the tile
+      minX = Math.min(minX, p.x - over)
+      maxX = Math.max(maxX, p.x + sz.w + over)
+      maxY = Math.max(maxY, p.y + sz.h)
+    })
+    if (members.length) {
+      const left = Math.min(x, minX - 40)
+      const right = Math.max(x + w, maxX + 40)
+      h = Math.max(h, maxY + 40 - cp.y)
+      w = right - left
+      x = left
     }
-    return withSize(node, x, p.y, w, h, 'LR')
+
+    const shift = Math.max(0, prevBottom + STAGE_GAP - cp.y)
+    cards[sid] = { x, y: cp.y + shift, w, h }
+    prevBottom = cp.y + shift + h
+    nodeShift.set(card.id, shift)
+    members.forEach((n) => nodeShift.set(n.id, shift))
+    // the wrapper note around the shared evidence tool moves with its stage
+    nodes.forEach((n) => {
+      if (n.type === 'stickyGroup' && stageOf(n) === sid && (n.data?.raw as any)?.name === 'Sticky Note') nodeShift.set(n.id, shift)
+    })
+  })
+
+  const out = nodes.map((node) => {
+    const raw = node.data?.raw as any
+    const p = pos.get(node.id)!
+    const dy = nodeShift.get(node.id) ?? 0
+    if (node.type !== 'stickyGroup') {
+      const sz = sizeOf(node)
+      return withSize(node, p.x, p.y + dy, sz.w, sz.h, 'LR')
+    }
+    const w = raw?.parameters?.width || 1800
+    const h = raw?.parameters?.height || 400
+    if (raw?.name !== 'Sticky Note' && !raw?.name?.includes('Master Overview')) {
+      const c = cards[stageOf(node) || '']
+      if (c) return withSize(node, c.x, c.y, c.w, c.h, 'LR')
+    }
+    return withSize(node, p.x, p.y + dy, w, h, 'LR')
   })
   return { nodes: out, cards, dir: 'LR' }
 }

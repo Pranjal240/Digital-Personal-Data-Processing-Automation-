@@ -20,32 +20,45 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
   color-scheme: light;
 
-  --bg: #ffffff;
-  --grid: #e3e5ea;
+  --bg: #eaeff8;
+  --grid: #d3dbe9;
   --surface: #ffffff;
-  --surface-2: #f4f5f7;
-  --surface-3: #e9ebef;
-  --hair: #dfe2e8;
-  --hair-strong: #a9afbb;
-  --ink: #0a0c10;
-  --ink-2: #3b4048;
-  --ink-3: #5d6470;
+  --surface-2: #f3f6fc;
+  --surface-3: #e3e9f4;
+  --hair: #d3dbe9;
+  --hair-strong: #97a4be;
+  --ink: #0a1022;
+  --ink-2: #36405c;
+  --ink-3: #586482;
 
-  --signal: #0b6bcb;
+  --signal: #2456e6;
   --signal-ink: #ffffff;
-  --run: #1f6feb;
+  --run: #2456e6;
   --ok: #2b7a3d;
   --fail: #c62828;
   --warn: #a86a00;
   --wait: #9a2f8e;
-  --up: #a86a00;
-  --down: #0b6bcb;
+  --up: #b86a00;
+  --down: #0a7fa8;
 
-  --edge: #7b8292;
+  --edge: #6f7b99;
   --edge-model: #a86a00;
-  --edge-tool: #0b6bcb;
+  --edge-tool: #0a7fa8;
   --edge-memory: #2b7a3d;
-  --stage: #f6f7f9;
+  --stage: #f3f6fc;
+  --st-01: #0f9d8a;
+  --st-02: #2f6fed;
+  --st-03: #5b5bd6;
+  --st-04: #8a4fd8;
+  --st-05: #c13fb0;
+  --st-06: #d6336c;
+  --st-07: #e8590c;
+  --st-08: #d98e04;
+  --st-09: #5fa30f;
+  --st-09b: #12a36b;
+  --st-10: #0aa6c2;
+  --st-11: #1c8ad6;
+  --st-12: #d9332f;
 
   --shadow-pop: 0 10px 30px rgba(20, 22, 26, 0.18);
   --dur-fast: 110ms;
@@ -56,32 +69,45 @@
 html.dark,
 .dark {
   color-scheme: dark;
-  --bg: #000000;
-  --grid: #16171a;
-  --surface: #0b0b0d;
-  --surface-2: #060607;
-  --surface-3: #17181b;
-  --hair: #24262b;
-  --hair-strong: #4b4f58;
-  --ink: #f4f5f7;
-  --ink-2: #c1c6d0;
-  --ink-3: #8b919d;
+  --bg: #060912;
+  --grid: #141a2b;
+  --surface: #0e1424;
+  --surface-2: #0a0f1c;
+  --surface-3: #182039;
+  --hair: #222c47;
+  --hair-strong: #46527a;
+  --ink: #eef2fc;
+  --ink-2: #bcc6de;
+  --ink-3: #8793b4;
 
-  --signal: #4cc3ff;
-  --signal-ink: #03212e;
-  --run: #58a6ff;
+  --signal: #5ea8ff;
+  --signal-ink: #04122e;
+  --run: #5ea8ff;
   --ok: #4fd06b;
   --fail: #ff6b6b;
   --warn: #f2b84b;
   --wait: #e07bd6;
-  --up: #f2b84b;
-  --down: #4cc3ff;
+  --up: #ffc04a;
+  --down: #3fd2f0;
 
-  --edge: #727987;
+  --edge: #6f7ca3;
   --edge-model: #f2b84b;
-  --edge-tool: #4cc3ff;
+  --edge-tool: #3fd2f0;
   --edge-memory: #4fd06b;
-  --stage: #0a0a0c;
+  --stage: #0a0f1c;
+  --st-01: #2dd4bf;
+  --st-02: #6aa0ff;
+  --st-03: #8b8bff;
+  --st-04: #b88bff;
+  --st-05: #ee7ddf;
+  --st-06: #ff7aa8;
+  --st-07: #ff9a52;
+  --st-08: #ffc24a;
+  --st-09: #a3e03c;
+  --st-09b: #34d399;
+  --st-10: #38d3ee;
+  --st-11: #5cb8ff;
+  --st-12: #ff7a74;
 
   --shadow-pop: 0 12px 34px rgba(0, 0, 0, 0.6);
 }
@@ -168,9 +194,9 @@ button:disabled {
   opacity: 0.4;
 }
 .btn[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--surface);
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--signal-ink);
 }
 .btn--signal {
   background: var(--signal);
@@ -248,8 +274,8 @@ button:disabled {
 }
 .seg > button[aria-pressed="true"],
 .seg > button[aria-checked="true"] {
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 @media (pointer: coarse) {
   .seg > button {
@@ -359,7 +385,7 @@ button:disabled {
 .nd {
   position: relative;
   color: var(--ink);
-  --ring: var(--hair-strong);
+  --ring: color-mix(in srgb, var(--accent, var(--hair-strong)) 55%, var(--hair-strong));
   --ring-w: 1.5px;
   --halo: transparent;
   --accent-ink: #ffffff;
@@ -374,7 +400,7 @@ button:disabled {
   position: absolute;
   top: 0;
   box-sizing: border-box;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--accent, transparent) 9%, var(--surface));
   border: var(--ring-w) solid var(--ring);
   box-shadow: 0 0 0 4px var(--halo);
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-width var(--dur) var(--ease);
@@ -606,10 +632,12 @@ button:disabled {
    Stage cards: registration marks, ID and counters
    ------------------------------------------------------------------------------------------ */
 .stg {
+  --st: var(--signal);
   position: relative;
   box-sizing: border-box;
-  border: 1px solid var(--hair);
-  background: var(--stage);
+  border: 1px solid color-mix(in srgb, var(--st) 38%, var(--hair));
+  border-top: 5px solid var(--st);
+  background: color-mix(in srgb, var(--st) 7%, var(--surface));
   pointer-events: none;
   transition: border-color var(--dur) var(--ease);
 }
@@ -622,7 +650,7 @@ button:disabled {
   position: absolute;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--ink-3);
+  border: 2px solid var(--st);
   pointer-events: none;
 }
 .stg::before {
@@ -646,7 +674,7 @@ button:disabled {
 }
 .stg__no {
   font: 700 28px/1 var(--font-mono);
-  color: var(--ink);
+  color: var(--st);
   letter-spacing: -0.02em;
 }
 .stg__title {
@@ -672,7 +700,7 @@ button:disabled {
   letter-spacing: 0.06em;
 }
 .stg__stats b {
-  color: var(--ink);
+  color: var(--st);
   font-weight: 700;
 }
 .stg__actions {
@@ -682,8 +710,8 @@ button:disabled {
   flex-shrink: 0;
 }
 .stg--master {
-  border-color: var(--hair-strong);
-  background: var(--surface);
+  --st: var(--signal);
+  background: color-mix(in srgb, var(--signal) 8%, var(--surface));
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -778,6 +806,7 @@ button:disabled {
   background: transparent;
   text-align: left;
   color: var(--ink-2);
+  background: color-mix(in srgb, var(--st, var(--hair)) 6%, var(--surface));
   transition: background-color var(--dur-fast) var(--ease);
 }
 .pstrip__cell:hover {
@@ -793,8 +822,8 @@ button:disabled {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
-  background: var(--hair);
+  height: 4px;
+  background: var(--st, var(--hair));
 }
 .pstrip__cell[data-state="active"]::after {
   background: var(--run);
@@ -809,7 +838,10 @@ button:disabled {
   background: var(--warn);
 }
 .pstrip__cell[data-focus="true"] {
-  box-shadow: inset 0 2px 0 var(--ink);
+  background: color-mix(in srgb, var(--st) 20%, var(--surface));
+}
+.pstrip__no {
+  color: var(--st);
 }
 
 /* command palette */
@@ -950,4 +982,16 @@ aside.legacy { box-shadow: none; border-radius: 0 !important; }
   stroke-linejoin: round;
   opacity: 0.2;
   pointer-events: none;
+}
+
+aside.legacy.drawer-accent { border-top: 4px solid var(--accent) !important; }
+.legacy.dialog-accent { border-top: 4px solid var(--signal) !important; }
+
+/* colour accents in the shell */
+.topstripe { display: flex; height: 4px; flex-shrink: 0; }
+.topstripe > i { flex: 1; }
+
+/* phone layout: respect the dynamic viewport and the home-indicator inset */
+@media (max-width: 640px) {
+  .pstrip__cell { min-width: 84px; padding: 6px 9px 8px; }
 }

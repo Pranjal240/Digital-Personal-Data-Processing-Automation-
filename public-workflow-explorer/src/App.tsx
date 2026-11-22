@@ -346,7 +346,7 @@ function WorkflowExplorerApp() {
   void GRAPH_INDEX
 
   return (
-    <div className="w-screen h-screen flex flex-col overflow-hidden" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
+    <div className="w-full h-dvh flex flex-col overflow-hidden" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
       <TopBar
         onOpenOverview={() => setIsOverviewOpen(true)}
         onOpenTechStack={() => setIsTechStackOpen(true)}

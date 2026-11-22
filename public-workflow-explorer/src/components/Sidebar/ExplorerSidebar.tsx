@@ -152,11 +152,11 @@ export const ExplorerSidebar: React.FC<Props> = ({
                     <li key={id}>
                       <button
                         className="w-full flex items-center gap-3 px-3 py-2.5 text-left border-b"
-                        style={{ borderColor: 'var(--hair)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--surface)' : 'var(--ink)' }}
+                        style={{ borderColor: 'var(--hair)', borderLeft: `5px solid var(--st-${id.replace('stage-', '')})`, background: on ? 'color-mix(in srgb, var(--signal) 16%, var(--surface))' : 'transparent', color: 'var(--ink)' }}
                         onClick={() => onSelectStage(on ? null : id)}
                         aria-pressed={on}
                       >
-                        <span className="mono text-[13px] font-bold w-8 shrink-0">{id.replace('stage-', '').toUpperCase()}</span>
+                        <span className="mono text-[13px] font-bold w-8 shrink-0" style={{ color: `var(--st-${id.replace('stage-', '')})` }}>{id.replace('stage-', '').toUpperCase()}</span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-[13px] font-semibold leading-tight truncate">{stageTitle(id).replace(/\s*\(.*\)$/, '')}</span>
                           <span className="block mono text-[10px] mt-1 opacity-70">
@@ -177,12 +177,12 @@ export const ExplorerSidebar: React.FC<Props> = ({
                   return (
                     <li key={a.id}>
                       <button
-                        className="w-full flex items-center gap-3 px-3 py-2.5 text-left border-b"
-                        style={{ borderColor: 'var(--hair)', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--surface)' : 'var(--ink)' }}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 text-left border-b acc-${a.id.toLowerCase()}`}
+                        style={{ borderColor: 'var(--hair)', borderLeft: '5px solid var(--accent)', background: on ? 'color-mix(in srgb, var(--signal) 16%, var(--surface))' : 'transparent', color: 'var(--ink)' }}
                         onClick={() => onFocusAgent(a.id)}
                         aria-pressed={on}
                       >
-                        <span className="mono text-[12px] font-bold w-8 shrink-0">{a.id}</span>
+                        <span className="mono text-[12px] font-bold w-8 shrink-0" style={{ color: 'var(--accent)' }}>{a.id}</span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-[13px] font-semibold leading-tight truncate">{a.name.replace(/^Agent \d+:\s*/, '')}</span>
                           <span className="block mono text-[10px] mt-1 opacity-70 truncate">{a.stageName.replace(/^Row \d+\w*:\s*/, '')}</span>
@@ -202,7 +202,7 @@ export const ExplorerSidebar: React.FC<Props> = ({
                     <li key={c.id}>
                       <button
                         className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left"
-                        style={{ background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--surface)' : 'var(--ink)' }}
+                        style={{ background: on ? 'color-mix(in srgb, var(--signal) 16%, var(--surface))' : 'transparent', color: 'var(--ink)' }}
                         onClick={() => onSelectCategory(c.id)}
                         aria-pressed={on}
                       >

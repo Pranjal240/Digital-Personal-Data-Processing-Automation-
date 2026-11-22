@@ -195,6 +195,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
           laneAxis,
           entry,
           live,
+          stage: idToNode.get(edge.source)?._meta.stage.id.replace('stage-', ''),
           dir,
         },
       } as Edge

@@ -68,7 +68,7 @@ export const StickyGroupNode: React.FC<{ data: StickyData }> = memo(({ data }) =
   }
 
   return (
-    <div className="stg" style={{ width, height }} data-active={data.activeStage ? 'true' : undefined}>
+    <div className="stg" style={{ width, height, ['--st' as string]: `var(--st-${sid.replace('stage-', '')})` }} data-active={data.activeStage ? 'true' : undefined}>
       <div className="stg__head">
         <div className="flex items-start gap-4 min-w-0">
           <div className="stg__no" aria-hidden>

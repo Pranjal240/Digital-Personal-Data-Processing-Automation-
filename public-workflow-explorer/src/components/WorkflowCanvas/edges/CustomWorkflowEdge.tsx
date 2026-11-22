@@ -22,6 +22,7 @@ interface EdgeExtra extends WorkflowEdgeData {
   /** Where a stage link enters the next stage card (x for rows, y for columns). */
   entry?: number
   live?: boolean
+  stage?: string
 }
 
 type Pt = [number, number]
@@ -157,7 +158,8 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
     }
 
     // ---- style ----------------------------------------------------------------------------
-    let color = 'var(--edge)'
+    const stageColor = d.stage ? `var(--st-${d.stage})` : 'var(--edge)'
+    let color = `color-mix(in srgb, ${stageColor} 62%, var(--edge))`
     let width = 2
     let dash: string | undefined
     let opacity = 1
@@ -238,7 +240,7 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
       : conn === 'ai_tool' ? 'var(--edge-tool)'
       : conn === 'ai_memory' ? 'var(--edge-memory)'
       : isFallbackWire ? 'var(--warn)'
-      : 'var(--signal)'
+      : stageColor
     const tokenMs = Math.max(350, Math.round((d.stepMs ?? 1800) * 0.7))
     const label = kind === 'loop' ? d.label : undefined
 

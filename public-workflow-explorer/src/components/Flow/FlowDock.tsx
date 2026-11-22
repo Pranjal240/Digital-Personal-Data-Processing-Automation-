@@ -24,6 +24,7 @@ interface Props {
 }
 
 const TONE = { ok: 'OK', warn: 'RECOVERS', error: 'FAILS' } as const
+const TONE_COLOR = { ok: 'var(--ok)', warn: 'var(--warn)', error: 'var(--fail)' } as const
 
 const STATUS: Record<StepStatus, { label: string; color: string; mark: string }> = {
   run: { label: 'Running', color: 'var(--run)', mark: '>' },
@@ -82,6 +83,7 @@ export const FlowPanel: React.FC<Props> = ({ sim, idToNode, agents, onSelectNode
     <aside
       className="panel flex flex-col min-h-0 lg:w-[420px] lg:shrink-0 h-[50%] lg:h-auto order-2 lg:order-1 border-0 border-t lg:border-t-0 lg:border-r"
       aria-label="Flow simulator"
+      style={{ borderTop: '4px solid var(--signal)' }}
     >
       <div className="flex items-center justify-between gap-2 px-4 h-11 border-b" style={{ borderColor: 'var(--hair)' }}>
         <div className="flex items-center gap-2 min-w-0">
@@ -100,7 +102,7 @@ export const FlowPanel: React.FC<Props> = ({ sim, idToNode, agents, onSelectNode
         {/* scenarios */}
         <div className="p-4 pb-3">
           <div className="eyebrow mb-2">Scenario</div>
-          <div role="radiogroup" aria-label="Scenario" className="grid grid-cols-2 gap-1.5">
+          <div role="radiogroup" aria-label="Scenario" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2">
             {sim.scenarios.map((s) => {
               const on = sim.scenario.id === s.id
               return (
@@ -110,11 +112,12 @@ export const FlowPanel: React.FC<Props> = ({ sim, idToNode, agents, onSelectNode
                   aria-checked={on}
                   onClick={() => sim.setScenario(s.id)}
                   title={s.tagline}
-                  className="text-left px-2.5 py-2 border"
+                  className="text-left px-2.5 py-2 border shrink-0 min-w-[132px] sm:min-w-0"
                   style={{
-                    borderColor: on ? 'var(--ink)' : 'var(--hair-strong)',
-                    background: on ? 'var(--ink)' : 'var(--surface)',
-                    color: on ? 'var(--surface)' : 'var(--ink)',
+                    borderColor: on ? 'var(--signal)' : 'var(--hair-strong)',
+                    background: on ? 'var(--signal)' : 'var(--surface)',
+                    color: on ? 'var(--signal-ink)' : 'var(--ink)',
+                    borderLeft: `4px solid ${TONE_COLOR[s.tone]}`,
                     borderRadius: 3,
                   }}
                 >
@@ -220,7 +223,7 @@ export const FlowPanel: React.FC<Props> = ({ sim, idToNode, agents, onSelectNode
                 <dt className="tag" style={{ fontSize: 9 }}>
                   {k}
                 </dt>
-                <dd className="mono text-[13px] font-bold mt-1">{v}</dd>
+                <dd className="mono text-[13px] font-bold mt-1" style={{ color: k === 'Failures' && v !== '0' ? 'var(--fail)' : k === 'Fallbacks' && v !== '0' ? 'var(--warn)' : k === 'Tokens' ? 'var(--signal)' : 'var(--ink)' }}>{v}</dd>
               </div>
             ))}
           </dl>
