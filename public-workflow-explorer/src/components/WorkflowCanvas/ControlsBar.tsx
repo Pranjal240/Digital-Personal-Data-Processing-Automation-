@@ -5,7 +5,7 @@
  */
 
 import React from 'react'
-import { ZoomIn, ZoomOut, Maximize2, RotateCcw, ArrowRight, ArrowDown, Map as MapIcon, Move, LayoutGrid, Play, Cable, ShieldCheck } from 'lucide-react'
+import { ZoomIn, ZoomOut, Maximize2, RotateCcw, ArrowRight, ArrowDown, Map as MapIcon, Move, LayoutGrid, Play, Cable, ShieldCheck, Activity } from 'lucide-react'
 import type { LayoutMode } from '../../utils/layout'
 
 interface ControlsBarProps {
@@ -21,6 +21,8 @@ interface ControlsBarProps {
   onToggleAux: () => void
   resilience: boolean
   onToggleResilience: () => void
+  live: boolean
+  onToggleLive: () => void
   flowOpen: boolean
   onToggleFlow: () => void
 }
@@ -65,6 +67,9 @@ export const ControlsBar: React.FC<ControlsBarProps> = (p) => (
       <Maximize2 size={15} aria-hidden />
     </button>
     <Sep />
+    <button className="btn shrink-0" aria-pressed={p.live} onClick={p.onToggleLive} title="Animate data flowing along the wires">
+      <Activity size={14} aria-hidden /> <span className="hidden md:inline">Live</span>
+    </button>
     <button className="btn shrink-0" aria-pressed={p.showAux} onClick={p.onToggleAux} title="Show retry loops and the shared evidence-tool wires (L)">
       <Cable size={14} aria-hidden /> <span className="hidden md:inline">Loops</span>
     </button>

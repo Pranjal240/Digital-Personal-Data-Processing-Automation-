@@ -20,31 +20,32 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
   color-scheme: light;
 
-  --bg: #e9e7e0;
-  --grid: #cdc9bd;
-  --surface: #f7f6f1;
-  --surface-2: #efede6;
-  --surface-3: #e4e1d7;
-  --hair: #c9c5b8;
-  --hair-strong: #8f8b7e;
-  --ink: #14161a;
-  --ink-2: #3a3d44;
-  --ink-3: #5b5e66;
+  --bg: #ffffff;
+  --grid: #e3e5ea;
+  --surface: #ffffff;
+  --surface-2: #f4f5f7;
+  --surface-3: #e9ebef;
+  --hair: #dfe2e8;
+  --hair-strong: #a9afbb;
+  --ink: #0a0c10;
+  --ink-2: #3b4048;
+  --ink-3: #5d6470;
 
-  --signal: #0a7585;
+  --signal: #0b6bcb;
   --signal-ink: #ffffff;
-  --run: #0a6fc2;
+  --run: #1f6feb;
   --ok: #2b7a3d;
   --fail: #c62828;
   --warn: #a86a00;
   --wait: #9a2f8e;
   --up: #a86a00;
-  --down: #0a7585;
+  --down: #0b6bcb;
 
-  --edge: #6f6b5f;
+  --edge: #7b8292;
   --edge-model: #a86a00;
-  --edge-tool: #0a7585;
+  --edge-tool: #0b6bcb;
   --edge-memory: #2b7a3d;
+  --stage: #f6f7f9;
 
   --shadow-pop: 0 10px 30px rgba(20, 22, 26, 0.18);
   --dur-fast: 110ms;
@@ -55,31 +56,32 @@
 html.dark,
 .dark {
   color-scheme: dark;
-  --bg: #0c0f13;
-  --grid: #1f252d;
-  --surface: #131820;
-  --surface-2: #10151c;
-  --surface-3: #1b222c;
-  --hair: #28303b;
-  --hair-strong: #4a5666;
-  --ink: #e8ebf0;
-  --ink-2: #bcc3cf;
-  --ink-3: #8b95a5;
+  --bg: #000000;
+  --grid: #16171a;
+  --surface: #0b0b0d;
+  --surface-2: #060607;
+  --surface-3: #17181b;
+  --hair: #24262b;
+  --hair-strong: #4b4f58;
+  --ink: #f4f5f7;
+  --ink-2: #c1c6d0;
+  --ink-3: #8b919d;
 
-  --signal: #38d3e6;
-  --signal-ink: #04252b;
-  --run: #5aa9ff;
+  --signal: #4cc3ff;
+  --signal-ink: #03212e;
+  --run: #58a6ff;
   --ok: #4fd06b;
   --fail: #ff6b6b;
   --warn: #f2b84b;
   --wait: #e07bd6;
   --up: #f2b84b;
-  --down: #38d3e6;
+  --down: #4cc3ff;
 
-  --edge: #6d7787;
+  --edge: #727987;
   --edge-model: #f2b84b;
-  --edge-tool: #38d3e6;
+  --edge-tool: #4cc3ff;
   --edge-memory: #4fd06b;
+  --stage: #0a0a0c;
 
   --shadow-pop: 0 12px 34px rgba(0, 0, 0, 0.6);
 }
@@ -607,7 +609,7 @@ button:disabled {
   position: relative;
   box-sizing: border-box;
   border: 1px solid var(--hair);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  background: var(--stage);
   pointer-events: none;
   transition: border-color var(--dur) var(--ease);
 }
@@ -924,3 +926,28 @@ button:disabled {
 .legacy .font-mono { font-family: var(--font-mono) !important; }
 .legacy { background-color: var(--surface) !important; border-color: var(--hair-strong) !important; border-radius: 3px !important; box-shadow: var(--shadow-pop); }
 aside.legacy { box-shadow: none; border-radius: 0 !important; }
+
+/* live wires: dots travel along every wire in the direction of the data */
+.wf-edge-dots {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 18;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wf-edge-dots {
+    animation: wf-dots 1.15s linear infinite;
+  }
+}
+@keyframes wf-dots {
+  to {
+    stroke-dashoffset: -18.1;
+  }
+}
+.wf-edge-glow {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.2;
+  pointer-events: none;
+}

@@ -66,6 +66,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>('vertical')
   const [showAux, setShowAux] = useState(false)
   const [resilience, setResilience] = useState(false)
+  const [live, setLive] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [customPositions, setCustomPositions] = useState<Map<string, { x: number; y: number }>>(new Map())
 
   // Free mode starts from whichever view the user was in, then lets every node move.
@@ -162,6 +163,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
       // gap centre between the two stage cards, so stage links run in the free lane
       let lane: number | undefined
       let laneAxis: 'x' | 'y' | undefined
+      let entry: number | undefined
       if (d.kind === 'stage-link') {
         const a = lanes[idToNode.get(edge.source)!._meta.stage.id]
         const b = lanes[idToNode.get(edge.target)!._meta.stage.id]
@@ -169,9 +171,11 @@ export function useWorkflowGraph(flow: FlowOverlay) {
           if (dir === 'LR') {
             lane = (a.y + a.h + b.y) / 2
             laneAxis = 'y'
+            entry = b.x - 18
           } else {
             lane = (a.x + a.w + b.x) / 2
             laneAxis = 'x'
+            entry = b.y + 92
           }
         }
       }
@@ -189,6 +193,8 @@ export function useWorkflowGraph(flow: FlowOverlay) {
           stepMs: flow.stepMs,
           lane: layoutMode === 'free' ? undefined : lane,
           laneAxis,
+          entry,
+          live,
           dir,
         },
       } as Edge
@@ -206,6 +212,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
     traceMode,
     showAux,
     resilience,
+    live,
     customPositions,
     flow,
   ])
@@ -302,6 +309,8 @@ export function useWorkflowGraph(flow: FlowOverlay) {
     setShowAux,
     resilience,
     setResilience,
+    live,
+    setLive,
     idToNode,
     totalNodes: workflowData.nodes.length,
     stageRects,

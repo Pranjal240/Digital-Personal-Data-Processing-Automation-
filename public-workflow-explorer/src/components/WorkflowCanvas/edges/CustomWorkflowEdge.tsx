@@ -19,6 +19,9 @@ interface EdgeExtra extends WorkflowEdgeData {
   flowOn?: boolean
   stepMs?: number
   dir?: 'LR' | 'TB'
+  /** Where a stage link enters the next stage card (x for rows, y for columns). */
+  entry?: number
+  live?: boolean
 }
 
 type Pt = [number, number]
@@ -89,20 +92,41 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
     let labelY: number
 
     if (d.kind === 'stage-link' && typeof d.lane === 'number') {
+      // Stage links run in the free lane between cards and enter a card through its edge, below the
+      // title block, so they never cross the stage name or summary text.
+      const entry = typeof d.entry === 'number' ? d.entry : undefined
       const pts: Pt[] =
         d.laneAxis === 'y'
+          ? entry !== undefined
+            ? [
+                [sourceX, sourceY],
+                [sourceX + 30, sourceY],
+                [sourceX + 30, d.lane],
+                [entry, d.lane],
+                [entry, targetY],
+                [targetX, targetY],
+              ]
+            : [
+                [sourceX, sourceY],
+                [sourceX + 30, sourceY],
+                [sourceX + 30, d.lane],
+                [targetX - 30, d.lane],
+                [targetX - 30, targetY],
+                [targetX, targetY],
+              ]
+          : entry !== undefined
           ? [
               [sourceX, sourceY],
-              [sourceX + 30, sourceY],
-              [sourceX + 30, d.lane],
-              [targetX - 30, d.lane],
-              [targetX - 30, targetY],
+              [sourceX, sourceY + 16],
+              [d.lane, sourceY + 16],
+              [d.lane, entry],
+              [targetX, entry],
               [targetX, targetY],
             ]
           : [
               [sourceX, sourceY],
-              [sourceX, sourceY + 30],
-              [d.lane, sourceY + 30],
+              [sourceX, sourceY + 16],
+              [d.lane, sourceY + 16],
               [d.lane, targetY - 30],
               [targetX, targetY - 30],
               [targetX, targetY],
@@ -205,25 +229,39 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
     }
 
     const showToken = fs === 'active' && !prefersReducedMotion()
+    // dots that travel along the wire show the direction of the data
+    const dotsOn = !!d.live && !fs && !d.flowOn && opacity >= 0.9 && ((kind !== 'loop' && kind !== 'shared') || !!d.trace)
+    const dotColor =
+      d.trace === 'up' ? 'var(--up)'
+      : d.trace === 'down' ? 'var(--down)'
+      : conn === 'ai_languageModel' ? 'var(--edge-model)'
+      : conn === 'ai_tool' ? 'var(--edge-tool)'
+      : conn === 'ai_memory' ? 'var(--edge-memory)'
+      : isFallbackWire ? 'var(--warn)'
+      : 'var(--signal)'
     const tokenMs = Math.max(350, Math.round((d.stepMs ?? 1800) * 0.7))
     const label = kind === 'loop' ? d.label : undefined
 
     return (
       <>
+        {fs === 'active' && <path d={path} className="wf-edge-glow" style={{ stroke: 'var(--run)', strokeWidth: 11 }} />}
         <path
           id={id}
           d={path}
           className={`wf-edge ${march ? 'wf-edge--march' : ''}`}
           style={{ stroke: color, strokeWidth: width, strokeDasharray: march ? undefined : dash, opacity }}
         />
+        {dotsOn && <path d={path} className="wf-edge-dots" style={{ stroke: dotColor, strokeWidth: d.trace ? 4.2 : 3.4 }} />}
         {conn === 'main' && (
           <polygon className="wf-edge-arrow" points={arrowPoints(targetX, targetY, targetPosition)} style={{ fill: color, opacity }} />
         )}
-        {showToken && (
-          <circle r={6} style={{ fill: 'var(--run)', stroke: 'var(--surface)', strokeWidth: 2 }}>
-            <animateMotion dur={`${tokenMs}ms`} path={path} fill="freeze" repeatCount="1" calcMode="linear" />
-          </circle>
-        )}
+        {showToken &&
+          [0, 1, 2].map((i) => (
+            <circle key={i} r={6.5 - i * 1.8} opacity={0} style={{ fill: 'var(--run)', stroke: i === 0 ? 'var(--surface)' : 'none', strokeWidth: 2 }}>
+              <animate attributeName="opacity" from="0" to={String(1 - i * 0.32)} dur="0.01s" begin={`${i * 0.09}s`} fill="freeze" />
+              <animateMotion dur={`${tokenMs}ms`} begin={`${i * 0.09}s`} path={path} fill="freeze" repeatCount="1" calcMode="linear" />
+            </circle>
+          ))}
         {label && opacity > 0.3 && (
           <EdgeLabelRenderer>
             <span

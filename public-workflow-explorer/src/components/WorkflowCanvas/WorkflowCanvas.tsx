@@ -41,6 +41,8 @@ interface WorkflowCanvasProps {
   onToggleAux: () => void
   resilience: boolean
   onToggleResilience: () => void
+  live: boolean
+  onToggleLive: () => void
   flowOpen: boolean
   onToggleFlow: () => void
   /** Node the simulator is on right now. */
@@ -82,6 +84,8 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   onToggleAux,
   resilience,
   onToggleResilience,
+  live,
+  onToggleLive,
   flowOpen,
   onToggleFlow,
   flowNodeId,
@@ -242,7 +246,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         proOptions={{ hideAttribution: true }}
       >
         <LostGuard bounds={bounds} onRecenter={() => focusStart(450)} />
-        <Background variant={BackgroundVariant.Dots} gap={28} size={1.4} color={theme === 'dark' ? '#27303c' : '#c2beb0'} />
+        <Background variant={BackgroundVariant.Dots} gap={28} size={1.4} color={theme === 'dark' ? '#26272c' : '#d3d6dd'} />
         {showMinimap && (
           <MiniMap
             nodeColor={minimapNodeColor}
@@ -273,6 +277,8 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         onToggleAux={onToggleAux}
         resilience={resilience}
         onToggleResilience={onToggleResilience}
+        live={live}
+        onToggleLive={onToggleLive}
         flowOpen={flowOpen}
         onToggleFlow={onToggleFlow}
       />

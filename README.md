@@ -23,6 +23,7 @@ Explore the production n8n multi-agent architecture directly in your browser wit
 - **Technical Node Shapes:** Nodes follow the n8n canvas: icon tiles with the name underneath (Gmail, PostgreSQL, FastAPI, Webhook, Code, If, Switch, Wait), wide agent cards with Model, Memory and Tools sockets plus a badge for what each agent does, and round icons for Gemini, OpenRouter, memory and tools. The detail line under each name is read from the export.
 - **Run Log and Live Totals:** The simulator keeps a clock, a step log and running token, cost, fallback and failure counters (simulated values, labelled as such).
 - **Command Palette, Shortcuts, Deep Links:** Press Ctrl+K to jump anywhere, use Space and the arrow keys to drive a run, and copy the URL to share the exact view, node or run step.
+- **Live Wires:** Dots travel along every wire in the direction of the data (toggle with Live); a running step adds a glowing wire and a moving token with a trail.
 - **Works Offline:** Fonts are bundled. No fonts, scripts or data are fetched from other sites.
 - **Node Analysis & Logic Inspector:** View the exact executable JavaScript code, agent system prompts, PostgreSQL queries, and FastAPI endpoint schemas directly in the browser.
 - **Specialized AI Agents (A0–A8):** Deep-dive into each specialist agent's prompts, governing rules, and dual-tier model fallback (Gemini + OpenRouter).

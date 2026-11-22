@@ -401,6 +401,8 @@ function WorkflowExplorerApp() {
                   onToggleAux={() => g.setShowAux(!g.showAux)}
                   resilience={g.resilience}
                   onToggleResilience={() => g.setResilience(!g.resilience)}
+                  live={g.live}
+                  onToggleLive={() => g.setLive(!g.live)}
                   flowOpen={sim.isOpen}
                   onToggleFlow={toggleFlow}
                   flowNodeId={sim.current?.nodeId ?? null}

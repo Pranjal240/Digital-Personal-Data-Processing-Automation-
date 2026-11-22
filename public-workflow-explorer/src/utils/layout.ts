@@ -17,7 +17,7 @@
 import dagre from 'dagre'
 import type { Node, Edge } from '@xyflow/react'
 import type { NodeCategory } from '../types/workflow'
-import { isAttachment, type FlowDir } from './nodeGeometry'
+import { isAttachment, sizeFor, type FlowDir } from './nodeGeometry'
 
 export type LayoutMode = 'native' | 'horizontal' | 'vertical' | 'free'
 
@@ -88,10 +88,29 @@ function withSize<T extends Node>(node: T, x: number, y: number, w: number, h: n
   }
 }
 
-function nativeLayout(nodes: Node[]): LayoutResult {
+function nativeLayout(nodes: Node[], edges: Edge[]): LayoutResult {
+  // Authored files put each fallback agent in the same row as its primary agent, so the success
+  // wire runs straight through it. Move every fallback agent, with its model, memory and tools,
+  // onto a lane below.
+  const FALLBACK_DY = 150
+  const lowered = new Set<string>()
+  nodes.forEach((n) => {
+    if (catOf(n) === 'agent' && String((n.data?.raw as any)?.name || '').toLowerCase().startsWith('fallback')) lowered.add(n.id)
+  })
+  // a shared tool that feeds many agents stays where it was authored
+  const fanOut = new Map<string, number>()
+  edges.forEach((e) => {
+    if ((e.data as any)?.connectionType !== 'main') fanOut.set(e.source, (fanOut.get(e.source) || 0) + 1)
+  })
+  edges.forEach((e) => {
+    const t = (e.data as any)?.connectionType
+    if (t && t !== 'main' && lowered.has(e.target) && fanOut.get(e.source) === 1) lowered.add(e.source)
+  })
   const at = (n: Node) => {
     const init = n.data?.initialPosition as number[] | undefined
-    return { x: init ? init[0] : n.position.x, y: init ? init[1] : n.position.y }
+    const x = init ? init[0] : n.position.x
+    const y = init ? init[1] : n.position.y
+    return { x, y: lowered.has(n.id) ? y + FALLBACK_DY : y }
   }
 
   // The authored stage notes are sometimes smaller than the steps placed on them.
@@ -103,8 +122,10 @@ function nativeLayout(nodes: Node[]): LayoutResult {
     if (!sid) return
     const p = at(n)
     const r = (reach[sid] ||= { minX: Infinity, maxX: -Infinity, maxY: -Infinity })
-    r.minX = Math.min(r.minX, p.x)
-    r.maxX = Math.max(r.maxX, p.x + wOf(n))
+    // a tile's name is wider than the tile and overhangs it on both sides
+    const over = wOf(n) < 100 ? 43 : 0
+    r.minX = Math.min(r.minX, p.x - over)
+    r.maxX = Math.max(r.maxX, p.x + wOf(n) + over)
     r.maxY = Math.max(r.maxY, p.y + hOf(n))
   })
 
@@ -137,11 +158,15 @@ function nativeLayout(nodes: Node[]): LayoutResult {
 }
 
 export function applyLayout(nodes: Node[], edges: Edge[], mode: LayoutMode): LayoutResult {
-  if (mode === 'native' || mode === 'free') return nativeLayout(nodes)
+  if (mode === 'native' || mode === 'free') return nativeLayout(nodes, edges)
 
   const dir: FlowDir = mode === 'horizontal' ? 'TB' : 'LR'
   const ops = nodes.filter((n) => n.type !== 'stickyGroup')
   const byId = new Map(ops.map((n) => [n.id, n]))
+  // node boxes depend on the view: the name sits under a tile in rows and beside it in columns
+  const dims = new Map(ops.map((n) => [n.id, sizeFor(catOf(n), dir)]))
+  const wOf = (n: Node) => dims.get(n.id)?.w ?? 280
+  const hOf = (n: Node) => dims.get(n.id)?.h ?? 124
 
   // ---- relations ---------------------------------------------------------------------------
   const agentOfAttachment = new Map<string, string>()

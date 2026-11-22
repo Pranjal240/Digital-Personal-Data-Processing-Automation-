@@ -12,7 +12,7 @@ import React, { memo } from 'react'
 import { Handle, NodeToolbar, Position, useStore } from '@xyflow/react'
 import { Play, Check, X, Hourglass, LifeBuoy, RefreshCw, GitFork, ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight, Bot } from 'lucide-react'
 import type { WorkflowNode } from '../../../types/workflow'
-import { handleSpecs, handleStyle, shapeClass, tileHeight, LABEL_W, type FlowDir } from '../../../utils/nodeGeometry'
+import { handleSpecs, handleStyle, shapeClass, tileSize, tileOffset, LABEL_W, LABEL_GAP, type FlowDir } from '../../../utils/nodeGeometry'
 import { nodeFacts } from '../../../utils/nodeFacts'
 import { socketsOf } from '../../../utils/graphData'
 import { useWorkflowActions } from '../WorkflowActionsContext'
@@ -86,7 +86,13 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
   const facts = nodeFacts(raw)
   const icon = iconFor(raw)
   const t = raw.type.split('.').pop() || ''
-  const th = tileHeight(cat)
+  const { tw, th } = tileSize(cat, flowDir)
+  const off = tileOffset(cat, flowDir)
+  // name under the tile in left-to-right views, beside it in top-to-bottom views
+  const labelStyle: React.CSSProperties =
+    flowDir === 'LR'
+      ? { left: off.x + tw / 2 - LABEL_W / 2, top: th + LABEL_GAP, width: LABEL_W, textAlign: 'center' }
+      : { left: tw + LABEL_GAP, top: th / 2 - 17, width: LABEL_W, textAlign: 'left' }
   const st = data.flow ? STATE[data.flow] : undefined
   const running = data.flow === 'active' || data.flow === 'waiting'
   const isTrigger = cat === 'trigger'
@@ -188,7 +194,7 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
             <span
               key={`l-${s.id}`}
               className="nd-port"
-              style={flowDir === 'LR' ? { left: w + 8, top: s.y - 15 } : { left: s.x, top: h + 6, transform: 'translateX(-50%)' }}
+              style={flowDir === 'LR' ? { left: w + 8, top: s.y - 15 } : { left: s.x + 8, top: h + 3 }}
             >
               {s.label}
             </span>
@@ -204,7 +210,7 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
       <div {...rootProps}>
         <NodeActions id={raw.id} visible={!!data.selected} />
         {handles}
-        <div className="nd__tile nd__tile--round" style={{ left: (w - 56) / 2, width: 56, height: 56 }}>
+        <div className="nd__tile nd__tile--round" style={{ left: off.x, top: off.y, width: 56, height: 56 }}>
           {icon.node(26)}
           {stateBadge}
           {running && (
@@ -213,7 +219,7 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
             </div>
           )}
         </div>
-        <div className="nd__label" style={{ top: 56 + 8, width: LABEL_W, left: (w - LABEL_W) / 2 }}>
+        <div className="nd__label" style={labelStyle}>
           <div className="nd__title" title={raw.name}>
             {kindLabel}
           </div>
@@ -231,7 +237,7 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
     <div {...rootProps} data-trigger={isTrigger ? 'true' : undefined}>
       <NodeActions id={raw.id} visible={!!data.selected} />
       {handles}
-      <div className="nd__tile" style={{ width: w, height: th }}>
+      <div className="nd__tile" style={{ width: tw, height: th }}>
         {icon.node(cls === 'tile-tall' ? 34 : 30)}
         {stateBadge}
         {guards}
@@ -248,13 +254,13 @@ export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
           <span
             key={`l-${s.id}`}
             className="nd-port"
-            style={flowDir === 'LR' ? { left: w + 9, top: s.y - 15 } : { left: s.x, top: th + 6, transform: 'translateX(-50%)' }}
+            style={flowDir === 'LR' ? { left: tw + 9, top: s.y - 15 } : { left: s.x + 8, top: th + 3 }}
           >
             {s.label}
           </span>
         ))}
 
-      <div className="nd__label" style={{ top: th + 8, width: LABEL_W, left: (w - LABEL_W) / 2 }}>
+      <div className="nd__label" style={labelStyle}>
         <div className="nd__title" title={raw.name}>
           {title}
         </div>
