@@ -225,3 +225,54 @@ export function previousSteps(nodeId: string): { id: string; edgeId: string; lab
     label: (e.data as WorkflowEdgeData).label,
   }))
 }
+
+// ---------------------------------------------------------------------------------------------
+// Technical identifiers and agent sockets
+// ---------------------------------------------------------------------------------------------
+const codeMap = new Map<string, string>()
+{
+  const counters = new Map<string, number>()
+  workflowData.nodes.forEach((n) => {
+    if (n._meta.category === 'stickyNote') return
+    const sid = n._meta.stage.id.replace('stage-', '')
+    const c = (counters.get(sid) || 0) + 1
+    counters.set(sid, c)
+    codeMap.set(n.id, `${sid}.${String(c).padStart(2, '0')}`)
+  })
+}
+/** Stable stage.sequence identifier such as 04.07. */
+export const nodeCode = (id: string) => codeMap.get(id) ?? ''
+const idByCode = new Map<string, string>()
+codeMap.forEach((code, id) => idByCode.set(code, id))
+export const idFromCode = (code: string) => idByCode.get(code)
+
+export interface AgentSockets {
+  model?: WorkflowNode
+  memory?: WorkflowNode
+  tools: WorkflowNode[]
+}
+const sockets = new Map<string, AgentSockets>()
+BASE_EDGES.forEach((e) => {
+  const d = e.data as WorkflowEdgeData
+  if (d.connectionType === 'main') return
+  const src = idToNode.get(e.source)
+  const tgt = idToNode.get(e.target)
+  if (!src || !tgt || tgt._meta.category !== 'agent') return
+  const s = sockets.get(tgt.id) || { tools: [] }
+  if (d.connectionType === 'ai_languageModel') s.model = src
+  else if (d.connectionType === 'ai_memory') s.memory = src
+  else if (d.connectionType === 'ai_tool') s.tools.push(src)
+  sockets.set(tgt.id, s)
+})
+export const socketsOf = (agentId: string): AgentSockets => sockets.get(agentId) || { tools: [] }
+
+/** Per-stage counters for stage card headers. */
+export const STAGE_STATS: Record<string, { nodes: number; agents: number; guarded: number }> = {}
+workflowData.nodes.forEach((n) => {
+  if (n._meta.category === 'stickyNote') return
+  const st = (STAGE_STATS[n._meta.stage.id] ||= { nodes: 0, agents: 0, guarded: 0 })
+  st.nodes++
+  if (n._meta.category === 'agent' && !n.name.toLowerCase().startsWith('fallback')) st.agents++
+  const a = n as any
+  if (a.retryOnFail || a.onError === 'continueErrorOutput') st.guarded++
+})

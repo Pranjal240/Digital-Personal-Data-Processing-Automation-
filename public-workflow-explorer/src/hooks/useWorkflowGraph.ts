@@ -65,6 +65,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
   const [activeCategory, setActiveCategory] = useState<NodeCategory | 'all'>('all')
   const [layoutMode, setLayoutModeState] = useState<LayoutMode>('vertical')
   const [showAux, setShowAux] = useState(false)
+  const [resilience, setResilience] = useState(false)
   const [customPositions, setCustomPositions] = useState<Map<string, { x: number; y: number }>>(new Map())
 
   // Free mode starts from whichever view the user was in, then lets every node move.
@@ -109,7 +110,8 @@ export function useWorkflowGraph(flow: FlowOverlay) {
           (raw._meta.agentId?.toLowerCase().includes(q) ?? false)
         const matchesStage = !activeStageId || raw._meta.stage.id === activeStageId
         const matchesCat = activeCategory === 'all' || raw._meta.category === activeCategory
-        dimmed = !(matchesQ && matchesStage && matchesCat)
+        const guarded = !!(raw as any).retryOnFail || (raw as any).onError === 'continueErrorOutput'
+        dimmed = !(matchesQ && matchesStage && matchesCat) || (resilience && !guarded)
       }
 
       const role = isSticky ? null : roleOf(node.id)
@@ -203,6 +205,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
     trace,
     traceMode,
     showAux,
+    resilience,
     customPositions,
     flow,
   ])
@@ -238,6 +241,7 @@ export function useWorkflowGraph(flow: FlowOverlay) {
     setSelectedNodeId(null)
     setTraceMode('both')
     setShowAux(false)
+    setResilience(false)
   }, [])
 
   const selectNode = useCallback((id: string | null) => {
@@ -296,6 +300,8 @@ export function useWorkflowGraph(flow: FlowOverlay) {
     setTraceMode,
     showAux,
     setShowAux,
+    resilience,
+    setResilience,
     idToNode,
     totalNodes: workflowData.nodes.length,
     stageRects,

@@ -3,15 +3,19 @@
  * © 2026 Pranjal (Pranjal240). All rights reserved.
  * Licensed under the MIT License.
  *
- * One flat card used by every node kind. State is expressed with data attributes so the
- * look lives in CSS and nothing moves: only colour, ring and opacity change (150 ms).
+ * One node component for every kind. The outline, the readout and the sockets are chosen from the
+ * real node, so an agent looks like a module with three sockets, a database like a store, a
+ * decision like a gate. State is expressed through data attributes and styled in CSS.
  */
 
-import React from 'react'
+import React, { memo } from 'react'
 import { Handle, NodeToolbar, Position, useStore } from '@xyflow/react'
-import { ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight, Play, Check, X, Hourglass, LifeBuoy, Loader } from 'lucide-react'
+import { Play, Check, X, Hourglass, LifeBuoy, RefreshCw, GitFork, ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight } from 'lucide-react'
 import type { WorkflowNode } from '../../../types/workflow'
 import { handleSpecs, handleStyle, type FlowDir } from '../../../utils/nodeGeometry'
+import { nodeFacts } from '../../../utils/nodeFacts'
+import { decor, outline, shapeKind } from '../../../utils/nodeShapes'
+import { nodeCode, socketsOf } from '../../../utils/graphData'
 import { useWorkflowActions } from '../WorkflowActionsContext'
 
 export interface WfNodeData {
@@ -29,44 +33,91 @@ export interface WfNodeData {
   stepMs?: number
 }
 
-interface ShellProps {
-  data: WfNodeData
-  accentClass: string
-  badge: string
-  icon: React.ReactNode
-  subtitle?: string
-  footer?: React.ReactNode
-  /** Reserve room for branch labels. */
-  titleClass?: string
+const KIND: Record<string, string> = {
+  webhook: 'Webhook',
+  code: 'JS code',
+  postgres: 'PostgreSQL',
+  httpRequest: 'HTTP call',
+  if: 'If',
+  switch: 'Switch',
+  gmail: 'Gmail',
+  wait: 'Wait / form',
+  respondToWebhook: 'Respond',
+  stopAndError: 'Stop + error',
+  errorTrigger: 'Error trigger',
+  toolCode: 'Agent tool',
+  memoryPostgresChat: 'Chat memory',
+  lmChatGoogleGemini: 'LLM / Gemini',
+  lmChatOpenRouter: 'LLM / OpenRouter',
+  agent: 'Agent',
 }
 
-const CHIP: Record<string, { label: string; cls: string; icon: React.ReactNode } | undefined> = {
-  active: { label: 'Running', cls: 'wf-chip--active', icon: <Loader size={10} aria-hidden /> },
-  done: { label: 'Done', cls: 'wf-chip--done', icon: <Check size={10} aria-hidden /> },
-  failed: { label: 'Failed', cls: 'wf-chip--failed', icon: <X size={10} aria-hidden /> },
-  recovered: { label: 'Fallback', cls: 'wf-chip--recovered', icon: <LifeBuoy size={10} aria-hidden /> },
-  waiting: { label: 'Waiting', cls: 'wf-chip--waiting', icon: <Hourglass size={10} aria-hidden /> },
-  used: { label: 'In use', cls: 'wf-chip--used', icon: null },
+const STATE: Record<string, { label: string; icon: React.ReactNode }> = {
+  active: { label: 'Running', icon: null },
+  done: { label: 'Done', icon: <Check size={10} aria-hidden /> },
+  failed: { label: 'Failed', icon: <X size={10} aria-hidden /> },
+  recovered: { label: 'Fallback', icon: <LifeBuoy size={10} aria-hidden /> },
+  waiting: { label: 'Waiting', icon: <Hourglass size={10} aria-hidden /> },
+  used: { label: 'In use', icon: null },
 }
 
-export const NodeShell: React.FC<ShellProps> = ({ data, accentClass, badge, icon, subtitle, footer }) => {
-  const { raw, width, height, flowDir } = data
-  const specs = handleSpecs(raw._meta.category, flowDir)
-  const chip = data.flow ? CHIP[data.flow] : undefined
+const short = (s?: string, n = 16) => (!s ? '' : s.length > n ? s.slice(0, n - 1) + '…' : s)
+
+function accentClass(raw: WorkflowNode): string {
+  if (raw._meta.category === 'agent') return `acc-a${(raw._meta.agentId || 'A0').replace(/\D/g, '') || 0}`
+  return `acc-${raw._meta.category}`
+}
+
+export const TechNode: React.FC<{ data: WfNodeData }> = memo(({ data }) => {
+  const { raw, width: w, height: h, flowDir } = data
+  const cat = raw._meta.category
+  const specs = handleSpecs(cat, flowDir)
+  const kind = shapeKind(cat, raw.type)
+  const facts = nodeFacts(raw)
+  const t = raw.type.split('.').pop() || ''
+  const isAgent = cat === 'agent'
+  const isFallback = isAgent && raw.name.toLowerCase().startsWith('fallback')
+  const st = data.flow ? STATE[data.flow] : undefined
   const running = data.flow === 'active' || data.flow === 'waiting'
+
+  const agentId = raw._meta.agentId || ''
+  const code = isAgent ? (isFallback ? `FB${agentId.replace(/\D/g, '')}` : agentId) : nodeCode(raw.id)
+  const title = isAgent
+    ? isFallback
+      ? `Fallback agent ${agentId.replace(/\D/g, '')}`
+      : raw.name.replace(/^Agent \d+:\s*/, '')
+    : raw.name.replace(/^(IF|Switch|Postgres|FastAPI|Gmail|Wait|Webhook|Respond|Tool|Stop and Error):\s*/, '')
+  const kindLabel = isAgent ? (isFallback ? 'Fallback agent' : 'Agent') : KIND[t] || t
+
+  const sk = isAgent ? socketsOf(raw.id) : null
+  const modelName = sk?.model ? nodeFacts(sk.model).lines[0] : ''
+
+  const maxLines = h >= 124 ? 3 : 2
+  const lines = isAgent ? [] : facts.lines.slice(0, kind === 'decision' && t === 'switch' ? 4 : maxLines)
 
   return (
     <div
-      className={`wf-node ${accentClass}`}
-      style={{ width, height, ['--step-ms' as string]: `${data.stepMs ?? 1800}ms` }}
+      className={`nd ${accentClass(raw)}`}
+      style={{ width: w, height: h, ['--step-ms' as string]: `${data.stepMs ?? 1800}ms` }}
       data-selected={data.selected ? 'true' : undefined}
       data-trace={data.trace ?? undefined}
       data-trace-off={data.traceOn && !data.trace && !data.selected ? 'true' : undefined}
       data-dim={data.dimmed ? 'true' : undefined}
       data-flow={data.flow}
+      data-gate={kind === 'gate' ? 'true' : undefined}
       aria-label={`${raw.name}. ${raw._meta.stage.shortName}`}
     >
       <NodeActions id={raw.id} visible={!!data.selected} />
+
+      <svg className="nd__shape" viewBox={`0 0 ${w} ${h}`} aria-hidden>
+        <path className="nd__halo" d={outline(kind, w, h)} />
+        <path className="nd__fill" d={outline(kind, w, h)} />
+        {decor(kind, w, h).map((d, i) => (
+          <path key={i} className="nd__decor" d={d} />
+        ))}
+        <path className="nd__line" d={outline(kind, w, h)} />
+        {kind !== 'module' && kind !== 'script' && <rect x={0} y={0} width={0} height={0} />}
+      </svg>
 
       {specs.map((s) => (
         <Handle
@@ -75,7 +126,7 @@ export const NodeShell: React.FC<ShellProps> = ({ data, accentClass, badge, icon
           id={s.id}
           position={s.position}
           style={handleStyle(s)}
-          className={`wf-handle wf-handle--${s.id}`}
+          className={`hd hd--${s.id}`}
           isConnectable={false}
         />
       ))}
@@ -85,102 +136,124 @@ export const NodeShell: React.FC<ShellProps> = ({ data, accentClass, badge, icon
         .map((s) => (
           <span
             key={`l-${s.id}`}
-            className="wf-port-label"
+            className="nd-port"
             style={
               flowDir === 'LR'
-                ? { right: 9, top: `${s.at * 100}%`, transform: 'translateY(-50%)' }
-                : { bottom: 7, left: `${s.at * 100}%`, transform: 'translateX(-50%)' }
+                ? { right: kind === 'decision' ? 16 : 11, top: `${s.at * 100}%`, transform: 'translateY(-50%)' }
+                : { bottom: 8, left: `${s.at * 100}%`, transform: 'translateX(-50%)' }
             }
           >
             {s.label}
           </span>
         ))}
 
-      <div style={{ padding: '9px 12px 9px 10px', height: '100%', display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-        <div className="flex items-center justify-between gap-2" style={{ minHeight: 20 }}>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span style={{ color: 'var(--accent)', display: 'inline-flex' }} aria-hidden>
-              {icon}
-            </span>
-            <span className="wf-badge truncate">{badge}</span>
+      <div className="nd__body" style={{ paddingLeft: kind === 'script' ? 38 : kind === 'module' ? 22 : kind === 'entry' ? 24 : 14, paddingRight: kind === 'call' ? 24 : kind === 'decision' ? 34 : 16 }}>
+        <div className="nd__head">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="nd__id">{code}</span>
+            <span className="nd__kind">{kindLabel}</span>
           </div>
-          {chip && (
-            <span className={`wf-node__chip ${chip.cls}`}>
-              {chip.icon}
-              {chip.label}
-              {(data.flowVisits ?? 0) > 1 ? ` x${data.flowVisits}` : ''}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {st && (
+              <span className="nd__state" data-s={data.flow}>
+                {st.icon}
+                {st.label}
+                {(data.flowVisits ?? 0) > 1 ? ` x${data.flowVisits}` : ''}
+              </span>
+            )}
+            {!st && (facts.retry || facts.errorOut) && (
+              <span className="nd__glyphs">
+                {facts.retry ? (
+                  <span title={`Retries up to ${facts.retry} times`}>
+                    <RefreshCw size={11} aria-label={`Retries up to ${facts.retry} times`} />
+                  </span>
+                ) : null}
+                {facts.errorOut ? (
+                  <span title="Has an error output">
+                    <GitFork size={11} aria-label="Has an error output" />
+                  </span>
+                ) : null}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div
-          className="font-semibold"
-          style={{
-            fontSize: 13,
-            lineHeight: 1.25,
-            color: 'var(--text)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-            paddingRight: flowDir === 'LR' && specs.some((s) => s.label) ? 30 : 0,
-          }}
-          title={raw.name}
-        >
-          {raw.name}
+        <div className="nd__title" title={raw.name}>
+          {title}
         </div>
 
-        {subtitle && (
-          <div className="wf-sub truncate" title={subtitle}>
-            {subtitle}
+        {lines.map((l, i) => (
+          <div key={i} className={`nd__code ${i > 0 && kind !== 'decision' ? 'nd__code--dim' : ''}`} title={l}>
+            {kind === 'script' ? <span style={{ color: 'var(--ink-3)', marginRight: 6 }}>{i + 1}</span> : null}
+            {l}
+          </div>
+        ))}
+
+        {isAgent && sk && (
+          <div className="nd__slots">
+            <div className="nd__slot" data-on={data.flow === 'active' || data.flow === 'recovered' ? 'true' : undefined}>
+              model
+              <b title={modelName}>{short(modelName.replace(/^.*\//, ''), 14) || '-'}</b>
+            </div>
+            <div className="nd__slot">
+              memory
+              <b>{sk.memory ? `${nodeFacts(sk.memory).meta[0]?.v ?? 'scoped'}` : 'none'}</b>
+            </div>
+            <div className="nd__slot">
+              tools
+              <b>{sk.tools.length ? `${sk.tools.length} attached` : 'none'}</b>
+            </div>
           </div>
         )}
-        {footer && <div style={{ marginTop: 'auto' }}>{footer}</div>}
+
+        {!isAgent && facts.meta.length > 0 && lines.length < 3 && (
+          <div className="nd__meta">
+            {facts.meta.slice(0, 2).map((m) => (
+              <span key={m.k}>
+                {m.k} <b>{m.v}</b>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {running && (
-        <div className="wf-node__bar" aria-hidden>
+        <div className="nd__bar" aria-hidden>
           <i key={`${data.flow}-${data.flowVisits}`} />
         </div>
       )}
     </div>
   )
-}
+})
+TechNode.displayName = 'TechNode'
 
-/** Floating action row above the selected node: trace direction and run-from-here. */
+/** Floating action row above the selected node. */
 const NodeActions: React.FC<{ id: string; visible: boolean }> = ({ id, visible }) => {
   const { traceMode, setTraceMode, runFromNode } = useWorkflowActions()
   const zoom = useStore((s) => s.transform[2])
-  const k = Math.min(2.2, Math.max(1, 0.9 / zoom))
+  const k = Math.min(1.6, Math.max(1, 0.8 / zoom))
 
   return (
     <NodeToolbar isVisible={visible} position={Position.Top} offset={10 + 10 * k}>
       <div
-        className="wf-panel nodrag nopan"
-        style={{
-          display: 'flex',
-          gap: 4,
-          padding: 4,
-          borderRadius: 10,
-          transform: `scale(${k})`,
-          transformOrigin: 'bottom center',
-        }}
+        className="panel panel--pop nodrag nopan"
+        style={{ display: 'flex', gap: 6, padding: 5, transform: `scale(${k})`, transformOrigin: 'bottom center' }}
         role="toolbar"
         aria-label="Path actions"
       >
-        <div className="wf-seg" role="group" aria-label="Show path">
+        <div className="seg" role="group" aria-label="Show path">
           <button aria-pressed={traceMode === 'up'} onClick={() => setTraceMode('up')} title="Show what comes before">
-            <ArrowLeftToLine size={14} aria-hidden /> Before
+            <ArrowLeftToLine size={13} aria-hidden /> Before
           </button>
           <button aria-pressed={traceMode === 'both'} onClick={() => setTraceMode('both')} title="Show before and after">
-            <ArrowLeftRight size={14} aria-hidden /> Both
+            <ArrowLeftRight size={13} aria-hidden /> Both
           </button>
           <button aria-pressed={traceMode === 'down'} onClick={() => setTraceMode('down')} title="Show what happens next">
-            After <ArrowRightToLine size={14} aria-hidden />
+            After <ArrowRightToLine size={13} aria-hidden />
           </button>
         </div>
-        <button className="wf-btn wf-btn--primary wf-btn--sm" onClick={() => runFromNode(id)} title="Play the workflow from this step">
-          <Play size={13} aria-hidden /> Run from here
+        <button className="btn btn--signal" onClick={() => runFromNode(id)} title="Play the workflow from this step">
+          <Play size={12} aria-hidden /> Run from here
         </button>
       </div>
     </NodeToolbar>

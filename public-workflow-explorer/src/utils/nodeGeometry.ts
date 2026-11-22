@@ -16,13 +16,13 @@ import type { NodeCategory } from '../types/workflow'
 export type FlowDir = 'LR' | 'TB'
 
 export const NODE_SIZE: Record<string, { w: number; h: number }> = {
-  agent: { w: 300, h: 150 },
-  model: { w: 240, h: 100 },
-  tool: { w: 250, h: 100 },
-  memory: { w: 220, h: 100 },
-  condition: { w: 270, h: 120 },
-  router: { w: 270, h: 150 },
-  generic: { w: 270, h: 104 },
+  agent: { w: 320, h: 176 },
+  model: { w: 250, h: 104 },
+  tool: { w: 260, h: 104 },
+  memory: { w: 240, h: 104 },
+  condition: { w: 280, h: 124 },
+  router: { w: 280, h: 150 },
+  generic: { w: 280, h: 124 },
 }
 
 export function sizeFor(category: NodeCategory): { w: number; h: number } {

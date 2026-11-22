@@ -163,11 +163,11 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
     }
 
     if (d.trace === 'up') {
-      color = 'var(--trace-up)'
+      color = 'var(--up)'
       width = 3.2
       dash = undefined
     } else if (d.trace === 'down') {
-      color = 'var(--trace-down)'
+      color = 'var(--down)'
       width = 3.2
       dash = undefined
     } else if (d.trace === 'attached') {
@@ -181,7 +181,7 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
     const fs = d.flow
     let march = false
     if (fs === 'active') {
-      color = 'var(--running)'
+      color = 'var(--run)'
       width = 3.4
       dash = undefined
       march = true
@@ -220,7 +220,7 @@ export const CustomWorkflowEdge: React.FC<EdgeProps> = memo(
           <polygon className="wf-edge-arrow" points={arrowPoints(targetX, targetY, targetPosition)} style={{ fill: color, opacity }} />
         )}
         {showToken && (
-          <circle r={6} style={{ fill: 'var(--running)', stroke: 'var(--surface)', strokeWidth: 2 }}>
+          <circle r={6} style={{ fill: 'var(--run)', stroke: 'var(--surface)', strokeWidth: 2 }}>
             <animateMotion dur={`${tokenMs}ms`} path={path} fill="freeze" repeatCount="1" calcMode="linear" />
           </circle>
         )}

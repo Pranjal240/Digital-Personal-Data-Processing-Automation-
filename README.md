@@ -20,7 +20,10 @@ Explore the production n8n multi-agent architecture directly in your browser wit
 - **Interactive Node Canvas:** Pan, zoom, inspect, and search across all 106 production nodes in four views: Vertical (stages top to bottom), Horizontal (stages left to right), Authored (the original n8n layout) and Free (drag anything, wires follow).
 - **Path Tracing:** Click any step to light up everything that comes before it and everything that can happen after it. Switch between Before, After and Both, or press Run from here.
 - **Flow Simulator:** Play eight real scenarios on the actual wiring: happy path, bad upload, LLM outage with fallback agents, extraction failure, QA self-correction, human revision, rejection and revision-limit. Every step shows what it does, how it can fail, how the workflow handles it and how to build it in n8n.
-- **Works Offline:** No fonts, scripts or data are fetched from other sites.
+- **Technical Node Shapes:** Each node is drawn for what it is (agent module with model, memory and tool sockets, decision gate, database store, code with the first lines of the real script, HTTP call with its route) and shows facts read from the export.
+- **Run Log and Live Totals:** The simulator keeps a clock, a step log and running token, cost, fallback and failure counters (simulated values, labelled as such).
+- **Command Palette, Shortcuts, Deep Links:** Press Ctrl+K to jump anywhere, use Space and the arrow keys to drive a run, and copy the URL to share the exact view, node or run step.
+- **Works Offline:** Fonts are bundled. No fonts, scripts or data are fetched from other sites.
 - **Node Analysis & Logic Inspector:** View the exact executable JavaScript code, agent system prompts, PostgreSQL queries, and FastAPI endpoint schemas directly in the browser.
 - **Specialized AI Agents (A0–A8):** Deep-dive into each specialist agent's prompts, governing rules, and dual-tier model fallback (Gemini + OpenRouter).
 - **Air-Gapped & Sanitized:** 100% static client running zero credentials, tokens, or private network URLs.

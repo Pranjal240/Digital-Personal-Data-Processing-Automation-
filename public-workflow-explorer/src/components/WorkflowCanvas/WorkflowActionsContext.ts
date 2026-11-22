@@ -11,12 +11,16 @@ export interface WorkflowActions {
   traceMode: TraceMode
   setTraceMode: (m: TraceMode) => void
   runFromNode: (id: string) => void
+  runStage: (stageId: string) => void
+  focusStage: (stageId: string) => void
 }
 
 export const WorkflowActionsContext = createContext<WorkflowActions>({
   traceMode: 'both',
   setTraceMode: () => {},
   runFromNode: () => {},
+  runStage: () => {},
+  focusStage: () => {},
 })
 
 export const useWorkflowActions = () => useContext(WorkflowActionsContext)

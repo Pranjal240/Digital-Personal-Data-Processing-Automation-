@@ -4,26 +4,24 @@
  * Licensed under the MIT License.
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react'
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   ReactFlow,
   Background,
   MiniMap,
   useReactFlow,
+  useStore,
   BackgroundVariant,
   type Node,
   type Edge,
   type NodeMouseHandler,
   type NodeChange,
 } from '@xyflow/react'
-import { AgentNode } from './nodes/AgentNode'
-import { ModelNode } from './nodes/ModelNode'
-import { ToolNode } from './nodes/ToolNode'
-import { MemoryNode } from './nodes/MemoryNode'
-import { GenericNode } from './nodes/GenericNode'
+import { TechNode } from './nodes/NodeShell'
 import { StickyGroupNode } from './nodes/StickyGroupNode'
 import { CustomWorkflowEdge } from './edges/CustomWorkflowEdge'
 import { ControlsBar } from './ControlsBar'
+import { Locate } from 'lucide-react'
 import type { LayoutMode, Rect } from '../../utils/layout'
 import { STAGE_ORDER } from '../../utils/layout'
 
@@ -41,6 +39,8 @@ interface WorkflowCanvasProps {
   stageRects: Record<string, Rect>
   showAux: boolean
   onToggleAux: () => void
+  resilience: boolean
+  onToggleResilience: () => void
   flowOpen: boolean
   onToggleFlow: () => void
   /** Node the simulator is on right now. */
@@ -49,11 +49,11 @@ interface WorkflowCanvasProps {
 }
 
 const nodeTypes = {
-  agent: AgentNode,
-  model: ModelNode,
-  tool: ToolNode,
-  memory: MemoryNode,
-  generic: GenericNode,
+  agent: TechNode,
+  model: TechNode,
+  tool: TechNode,
+  memory: TechNode,
+  generic: TechNode,
   stickyGroup: StickyGroupNode,
 } as never
 
@@ -80,13 +80,38 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   stageRects,
   showAux,
   onToggleAux,
+  resilience,
+  onToggleResilience,
   flowOpen,
   onToggleFlow,
   flowNodeId,
   followCamera,
 }) => {
   const { zoomIn, zoomOut, fitView, fitBounds, setCenter, setViewport, getZoom } = useReactFlow()
-  const [showMinimap, setShowMinimap] = useState(false)
+  const [showMinimap, setShowMinimap] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches
+  )
+  // keep the camera inside the diagram so the canvas can never be panned to empty space
+  const bounds = useMemo(() => {
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    nodes.forEach((n) => {
+      if (n.hidden) return
+      const w = (n.data as { width?: number })?.width || 280
+      const h = (n.data as { height?: number })?.height || 120
+      minX = Math.min(minX, n.position.x)
+      minY = Math.min(minY, n.position.y)
+      maxX = Math.max(maxX, n.position.x + w)
+      maxY = Math.max(maxY, n.position.y + h)
+    })
+    return { minX, minY, maxX, maxY }
+  }, [nodes])
+  const extent: [[number, number], [number, number]] = [
+    [bounds.minX - 500, bounds.minY - 400],
+    [bounds.maxX + 500, bounds.maxY + 500],
+  ]
   const wrapRef = useRef<HTMLDivElement>(null)
   const nodesRef = useRef(nodes)
   const rectsRef = useRef(stageRects)
@@ -110,7 +135,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   /** Open on the first stages at a readable zoom, anchored top-left. */
   const focusStart = useCallback(
     (duration = 0) => {
-      const rects = STAGE_ORDER.slice(0, 2)
+      const rects = STAGE_ORDER.slice(0, 1)
         .map((id) => rectsRef.current[id])
         .filter(Boolean) as Rect[]
       const el = wrapRef.current
@@ -122,7 +147,7 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
       const minY = Math.min(...rects.map((r) => r.y)) - 240
       const maxX = Math.max(...rects.map((r) => r.x + r.w))
       const contentW = maxX - minX
-      const z = Math.max(0.42, Math.min(0.85, (el.clientWidth - 48) / contentW))
+      const z = Math.max(0.45, Math.min(0.9, (el.clientWidth - 48) / contentW))
       setViewport({ x: 24 - minX * z, y: 20 - minY * z, zoom: z }, { duration })
     },
     [fitView, setViewport]
@@ -173,6 +198,12 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
     }
   }, [centerOn])
 
+  useEffect(() => {
+    const onFit = () => fitView({ padding: 0.1, duration: 500 })
+    window.addEventListener('wf:fit', onFit)
+    return () => window.removeEventListener('wf:fit', onFit)
+  }, [fitView])
+
   const handleNodeClick: NodeMouseHandler = (_, node) => {
     if (node.type !== 'stickyGroup') onSelectNode(node.id)
   }
@@ -200,17 +231,19 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         defaultViewport={{ x: 24, y: 24, zoom: 0.7 }}
         minZoom={0.04}
         maxZoom={2.2}
+        translateExtent={extent}
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={28} size={1.4} color={theme === 'dark' ? '#2a384d' : '#c3ccd9'} />
+        <LostGuard bounds={bounds} onRecenter={() => focusStart(450)} />
+        <Background variant={BackgroundVariant.Dots} gap={28} size={1.4} color={theme === 'dark' ? '#27303c' : '#c2beb0'} />
         {showMinimap && (
           <MiniMap
             nodeColor={minimapNodeColor}
             nodeStrokeWidth={0}
             nodeBorderRadius={3}
             maskColor={theme === 'dark' ? 'rgba(11,16,23,0.7)' : 'rgba(244,246,249,0.7)'}
-            position="top-right"
-            style={{ width: 168, height: 112 }}
+            position="bottom-right"
+            style={{ width: 168, height: 112, marginBottom: 64 }}
             pannable
             zoomable
           />
@@ -231,9 +264,34 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         onToggleMinimap={() => setShowMinimap((v) => !v)}
         showAux={showAux}
         onToggleAux={onToggleAux}
+        resilience={resilience}
+        onToggleResilience={onToggleResilience}
         flowOpen={flowOpen}
         onToggleFlow={onToggleFlow}
       />
+    </div>
+  )
+}
+
+/** Shows a way back when the diagram has been panned or zoomed out of view. */
+const LostGuard: React.FC<{ bounds: { minX: number; minY: number; maxX: number; maxY: number }; onRecenter: () => void }> = ({ bounds, onRecenter }) => {
+  const lost = useStore((s) => {
+    const [tx, ty, z] = s.transform
+    const vx0 = -tx / z
+    const vy0 = -ty / z
+    const vx1 = vx0 + s.width / z
+    const vy1 = vy0 + s.height / z
+    // how much of the viewport overlaps the diagram
+    const ox = Math.max(0, Math.min(vx1, bounds.maxX) - Math.max(vx0, bounds.minX))
+    const oy = Math.max(0, Math.min(vy1, bounds.maxY) - Math.max(vy0, bounds.minY))
+    return ox < 40 || oy < 40
+  })
+  if (!lost) return null
+  return (
+    <div className="absolute left-1/2 top-4 -translate-x-1/2 z-30">
+      <button className="btn btn--signal" onClick={onRecenter}>
+        <Locate size={14} aria-hidden /> Back to the diagram
+      </button>
     </div>
   )
 }

@@ -122,7 +122,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
 
   return (
     <aside
-      className="wf-panel flex flex-col min-h-0 w-full h-[52%] lg:h-auto lg:w-[460px] shrink-0 order-3 border-t lg:border-t-0 lg:border-l z-40"
+      className="panel legacy flex flex-col min-h-0 w-full h-[52%] lg:h-auto lg:w-[460px] shrink-0 order-3 border-t lg:border-t-0 lg:border-l z-40"
       style={{ boxShadow: 'none', borderRadius: 0 }}
       aria-label={`Details for ${node.name}`}
     >
@@ -216,7 +216,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
         {activeTab === 'path' && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="wf-seg" role="group" aria-label="Path direction">
+              <div className="seg" role="group" aria-label="Path direction">
                 <button aria-pressed={traceMode === 'up'} onClick={() => onSetTraceMode('up')}>
                   <ArrowLeftToLine size={14} aria-hidden /> Before
                 </button>
@@ -227,13 +227,13 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
                   After <ArrowRightToLine size={14} aria-hidden />
                 </button>
               </div>
-              <button className="wf-btn wf-btn--primary" onClick={() => onRunFromHere(node.id)}>
+              <button className="btn btn--signal" onClick={() => onRunFromHere(node.id)}>
                 <Play size={14} aria-hidden /> Run from here
               </button>
             </div>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
-              The canvas now highlights this step. <strong style={{ color: 'var(--trace-up)' }}>Purple</strong> wires lead into it,{' '}
-              <strong style={{ color: 'var(--trace-down)' }}>blue</strong> wires show everything that can happen after it.
+              The canvas now highlights this step. <strong style={{ color: 'var(--up)' }}>Amber</strong> wires lead into it,{' '}
+              <strong style={{ color: 'var(--down)' }}>cyan</strong> wires show everything that can happen after it.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -244,7 +244,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
                 {connectedInbound.length === 0 && <p className="text-xs" style={{ color: 'var(--text-3)' }}>Starts the workflow.</p>}
                 <div className="flex flex-col gap-1.5">
                   {connectedInbound.map((c) => (
-                    <button key={c.id + c.connType} className="wf-btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
+                    <button key={c.id + c.connType} className="btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
                       <ArrowLeft size={13} aria-hidden className="shrink-0" />
                       <span className="min-w-0">
                         {c.name}
@@ -262,7 +262,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
                 {connectedOutbound.length === 0 && <p className="text-xs" style={{ color: 'var(--text-3)' }}>Ends this branch.</p>}
                 <div className="flex flex-col gap-1.5">
                   {connectedOutbound.map((c) => (
-                    <button key={c.id + c.connType + (c.label || '')} className="wf-btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
+                    <button key={c.id + c.connType + (c.label || '')} className="btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
                       <ArrowRight size={13} aria-hidden className="shrink-0" />
                       <span className="min-w-0">
                         {c.name}
