@@ -14,6 +14,8 @@ import { AgentExplorerModal } from './components/AgentExplorer/AgentExplorerModa
 import { OverviewModal } from './components/Overview/OverviewModal'
 import { TechnologyStackModal } from './components/TechnologyStack/TechnologyStackModal'
 import { FlowButton } from './components/ui/FlowButton'
+import { FlowPanel } from './components/Flow/FlowPanel'
+import { WorkflowActionsContext } from './components/WorkflowCanvas/WorkflowActionsContext'
 import { Info, X, GitFork } from 'lucide-react'
 
 import agentsDataRaw from './data/agents.json'
@@ -22,12 +24,32 @@ import statsDataRaw from './data/stats.json'
 
 import type { AgentInfo, StageInfo, StatsInfo } from './types/workflow'
 import { useWorkflowGraph } from './hooks/useWorkflowGraph'
+import { useFlowSimulation } from './hooks/useFlowSimulation'
 
 const agentsData = agentsDataRaw as AgentInfo[]
 const stagesData = stagesDataRaw as StageInfo[]
 const statsData = statsDataRaw as unknown as StatsInfo
 
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => (typeof window === 'undefined' ? false : window.matchMedia(query).matches))
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const onChange = () => setMatches(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [query])
+  return matches
+}
+
 function WorkflowExplorerApp() {
+  const sim = useFlowSimulation()
+
+  const flowOverlay = useMemo(
+    () => ({ active: sim.started, nodeState: sim.nodeState, edgeState: sim.edgeState, stepMs: sim.stepMs }),
+    [sim.started, sim.nodeState, sim.edgeState, sim.stepMs]
+  )
+
   const {
     nodes,
     edges,
@@ -46,8 +68,14 @@ function WorkflowExplorerApp() {
     layoutMode,
     setLayoutMode,
     idToNode,
-    totalNodes,
-  } = useWorkflowGraph()
+    stageRects,
+    showAux,
+    setShowAux,
+    traceMode,
+    setTraceMode,
+    connectedInbound,
+    connectedOutbound,
+  } = useWorkflowGraph(flowOverlay)
 
   // UI state
   const [isOverviewOpen, setIsOverviewOpen] = useState(false)
@@ -95,39 +123,27 @@ function WorkflowExplorerApp() {
     return selectedNode._meta.agentId
   }, [selectedNode])
 
-  // Inbound & Outbound connected nodes for details drawer
-  const { connectedInbound, connectedOutbound } = useMemo(() => {
-    if (!selectedNodeId) return { connectedInbound: [], connectedOutbound: [] }
+  // Wide screens can dock the flow panel and the details panel together; narrower ones show one at a time.
+  const isWide = useMediaQuery('(min-width: 1536px)')
+  const showFlowPanel = sim.isOpen && (isWide || !selectedNode)
 
-    const inbound: { id: string; name: string; type: string; connType: string }[] = []
-    const outbound: { id: string; name: string; type: string; connType: string }[] = []
+  const handleRunFromNode = (id: string) => {
+    sim.runFromNode(id)
+    if (!isWide) selectNode(null)
+  }
 
-    edges.forEach((edge) => {
-      if (edge.target === selectedNodeId) {
-        const srcNode = idToNode.get(edge.source)
-        if (srcNode) {
-          inbound.push({
-            id: srcNode.id,
-            name: srcNode.name,
-            type: srcNode.type,
-            connType: (edge.data as any)?.connectionType || 'main',
-          })
-        }
-      } else if (edge.source === selectedNodeId) {
-        const tgtNode = idToNode.get(edge.target)
-        if (tgtNode) {
-          outbound.push({
-            id: tgtNode.id,
-            name: tgtNode.name,
-            type: tgtNode.type,
-            connType: (edge.data as any)?.connectionType || 'main',
-          })
-        }
-      }
-    })
-
-    return { connectedInbound: inbound, connectedOutbound: outbound }
-  }, [selectedNodeId, edges, idToNode])
+  const runFromNodeRef = sim.runFromNode
+  const actions = useMemo(
+    () => ({
+      traceMode,
+      setTraceMode,
+      runFromNode: (id: string) => {
+        runFromNodeRef(id)
+        if (!isWide) selectNode(null)
+      },
+    }),
+    [traceMode, setTraceMode, isWide, runFromNodeRef, selectNode]
+  )
 
   // Fullscreen handler
   const handleToggleFullscreen = () => {
@@ -169,7 +185,7 @@ function WorkflowExplorerApp() {
       />
 
       {/* Main Layout Body */}
-      <div className="flex-1 relative flex overflow-hidden">
+      <div className="flex-1 min-h-0 relative flex flex-col lg:flex-row overflow-hidden">
         {/* Left Expandable Rail Sidebar */}
         <FramerSidebar
           agents={agentsData}
@@ -190,63 +206,83 @@ function WorkflowExplorerApp() {
           onDownloadWorkflow={handleDownloadWorkflow}
         />
 
-        {/* Center Interactive Graph Canvas */}
-        <main className="flex-1 h-full ml-0 md:ml-16 relative flex flex-col transition-all duration-300">
-          {/* Interactive Disclaimer Banner */}
-          {showBanner && (
-            <div className="relative z-20 mx-2 sm:mx-6 mt-2 sm:mt-3 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
-              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <div className="p-1 sm:p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 shrink-0">
-                  <Info className="w-4 h-4" />
-                </div>
-                <p className="text-slate-700 dark:text-slate-300 leading-snug font-normal text-[11px] sm:text-xs min-w-0">
-                  <strong className="font-semibold text-slate-900 dark:text-slate-100">Interactive Architecture Explorer:</strong>{' '}
-                  <span className="hidden sm:inline">This is a public, read-only interactive viewer for exploring the DPDP multi-agent n8n workflow. Live production setup is free and open-source on GitHub.</span>
-                  <span className="inline sm:hidden">Public read-only architecture viewer. Live setup is open-source on GitHub.</span>
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                <FlowButton
-                  text="Backend Setup"
-                  icon={GitFork}
-                  size="sm"
-                  variant="accent"
-                  href="https://github.com/Pranjal240/Digital-Personal-Data-Processing-Automation-"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="!py-1 !text-[11px] sm:!text-xs"
-                />
-                <button
-                  onClick={() => setShowBanner(false)}
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
-                  title="Dismiss Notice"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+        <main className="flex-1 min-w-0 min-h-0 ml-0 md:ml-16 relative flex flex-col lg:flex-row">
+          {showFlowPanel && (
+            <FlowPanel sim={sim} idToNode={idToNode} agents={agentsData} onSelectNode={selectNode} />
           )}
 
-          {/* Graph Viewport */}
-          <div className="flex-1 relative overflow-hidden">
-            <WorkflowCanvas
-              nodes={nodes}
-              edges={edges}
-              onNodesChange={onNodesChange}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={selectNode}
-              layoutMode={layoutMode}
-              onChangeLayoutMode={setLayoutMode}
-              onResetLayout={resetLayout}
-              totalNodesCount={totalNodes}
-              theme={theme}
-              activeStageId={activeStageId}
-            />
+          {/* Center interactive graph */}
+          <div className="flex-1 min-w-0 min-h-0 relative flex flex-col order-1 lg:order-2">
+            {showBanner && (
+              <div className={`relative z-20 ${sim.isOpen ? 'max-lg:hidden' : ''} mx-2 sm:mx-4 mt-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs`}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--trace-self)] shrink-0">
+                    <Info className="w-4 h-4" aria-hidden />
+                  </div>
+                  <p className="leading-snug text-[11px] sm:text-xs min-w-0" style={{ color: 'var(--text-2)' }}>
+                    <strong style={{ color: 'var(--text)' }}>Interactive architecture explorer.</strong>{' '}
+                    <span className="hidden sm:inline">
+                      Click any step to see the path before and after it. Press Flow to watch a run, including the ways it can fail.
+                    </span>
+                    <span className="inline sm:hidden">Click a step to trace its path. Press Flow to watch a run.</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                  <FlowButton
+                    text="Backend setup"
+                    icon={GitFork}
+                    size="sm"
+                    variant="accent"
+                    href="https://github.com/Pranjal240/Digital-Personal-Data-Processing-Automation-"
+                    target="_blank"
+                    rel="noreferrer"
+                  />
+                  <button
+                    onClick={() => setShowBanner(false)}
+                    className="wf-btn wf-btn--icon wf-btn--sm"
+                    aria-label="Dismiss notice"
+                    title="Dismiss notice"
+                  >
+                    <X className="w-4 h-4" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex-1 min-h-0 relative overflow-hidden">
+              <WorkflowActionsContext.Provider value={actions}>
+                <WorkflowCanvas
+                  nodes={nodes}
+                  edges={edges}
+                  onNodesChange={onNodesChange}
+                  selectedNodeId={selectedNodeId}
+                  onSelectNode={selectNode}
+                  layoutMode={layoutMode}
+                  onChangeLayoutMode={setLayoutMode}
+                  onResetLayout={resetLayout}
+                  theme={theme}
+                  activeStageId={activeStageId}
+                  stageRects={stageRects}
+                  showAux={showAux}
+                  onToggleAux={() => setShowAux(!showAux)}
+                  flowOpen={sim.isOpen}
+                  onToggleFlow={() => {
+                    if (sim.isOpen) sim.close()
+                    else {
+                      sim.open()
+                      if (!isWide) selectNode(null)
+                    }
+                  }}
+                  flowNodeId={sim.current?.nodeId ?? null}
+                  followCamera={sim.follow && sim.started}
+                />
+              </WorkflowActionsContext.Provider>
+            </div>
           </div>
         </main>
 
-        {/* Right Node Details Drawer */}
+        {/* Right node details, docked */}
         <NodeDetailsDrawer
           node={selectedNode}
           onClose={() => selectNode(null)}
@@ -256,6 +292,9 @@ function WorkflowExplorerApp() {
           connectedInbound={connectedInbound}
           connectedOutbound={connectedOutbound}
           onSelectNode={selectNode}
+          traceMode={traceMode}
+          onSetTraceMode={setTraceMode}
+          onRunFromHere={handleRunFromNode}
         />
       </div>
 

@@ -4,17 +4,17 @@
  * Licensed under the MIT License.
  */
 
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import {
   ReactFlow,
   Background,
   MiniMap,
   useReactFlow,
+  BackgroundVariant,
   type Node,
   type Edge,
   type NodeMouseHandler,
   type NodeChange,
-  BackgroundVariant,
 } from '@xyflow/react'
 import { AgentNode } from './nodes/AgentNode'
 import { ModelNode } from './nodes/ModelNode'
@@ -24,7 +24,8 @@ import { GenericNode } from './nodes/GenericNode'
 import { StickyGroupNode } from './nodes/StickyGroupNode'
 import { CustomWorkflowEdge } from './edges/CustomWorkflowEdge'
 import { ControlsBar } from './ControlsBar'
-import type { LayoutMode } from '../../utils/layout'
+import type { LayoutMode, Rect } from '../../utils/layout'
+import { STAGE_ORDER } from '../../utils/layout'
 
 interface WorkflowCanvasProps {
   nodes: Node[]
@@ -35,9 +36,16 @@ interface WorkflowCanvasProps {
   layoutMode: LayoutMode
   onChangeLayoutMode: (mode: LayoutMode) => void
   onResetLayout: () => void
-  totalNodesCount: number
   theme: 'dark' | 'light'
   activeStageId: string | null
+  stageRects: Record<string, Rect>
+  showAux: boolean
+  onToggleAux: () => void
+  flowOpen: boolean
+  onToggleFlow: () => void
+  /** Node the simulator is on right now. */
+  flowNodeId: string | null
+  followCamera: boolean
 }
 
 const nodeTypes = {
@@ -47,10 +55,15 @@ const nodeTypes = {
   memory: MemoryNode,
   generic: GenericNode,
   stickyGroup: StickyGroupNode,
-}
+} as never
 
-const edgeTypes = {
-  custom: CustomWorkflowEdge,
+const edgeTypes = { workflow: CustomWorkflowEdge } as never
+
+const MINIMAP_COLORS: Record<string, string> = {
+  agent: '#4338ca',
+  model: '#b45309',
+  tool: '#0e7490',
+  memory: '#047857',
 }
 
 export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
@@ -62,102 +75,116 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
   layoutMode,
   onChangeLayoutMode,
   onResetLayout,
-  totalNodesCount,
   theme,
   activeStageId,
+  stageRects,
+  showAux,
+  onToggleAux,
+  flowOpen,
+  onToggleFlow,
+  flowNodeId,
+  followCamera,
 }) => {
-  const { zoomIn, zoomOut, fitView, fitBounds, setCenter } = useReactFlow()
-  // Hide minimap by default so it never blocks the screen
+  const { zoomIn, zoomOut, fitView, fitBounds, setCenter, setViewport, getZoom } = useReactFlow()
   const [showMinimap, setShowMinimap] = useState(false)
-
-  // Center on selected node when clicked from search or agent list
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const nodesRef = useRef(nodes)
+  const rectsRef = useRef(stageRects)
+  // keep the latest graph available to camera effects without re-running them on every step
   useEffect(() => {
-    if (selectedNodeId) {
-      const targetNode = nodes.find((n) => n.id === selectedNodeId)
-      if (targetNode) {
-        const w = (targetNode.data as any)?.width || 280
-        const h = (targetNode.data as any)?.height || 120
-        setCenter(targetNode.position.x + w / 2, targetNode.position.y + h / 2, {
-          zoom: 1.05,
-          duration: 600,
-        })
-      }
-    }
-  }, [selectedNodeId, setCenter])
+    nodesRef.current = nodes
+    rectsRef.current = stageRects
+  }, [nodes, stageRects])
 
-  // Pan and zoom directly to stage row when clicked in the sidebar
-  useEffect(() => {
-    if (activeStageId) {
-      const stageNodes = nodes.filter(
-        (n) => (n.data?.raw as any)?._meta?.stage?.id === activeStageId && n.type !== 'stickyGroup'
-      )
-      if (stageNodes.length > 0) {
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-        stageNodes.forEach((n) => {
-          const w = (n.data as any)?.width || 280
-          const h = (n.data as any)?.height || 120
-          minX = Math.min(minX, n.position.x)
-          minY = Math.min(minY, n.position.y)
-          maxX = Math.max(maxX, n.position.x + w)
-          maxY = Math.max(maxY, n.position.y + h)
-        })
-        fitBounds(
-          {
-            x: minX - 60,
-            y: minY - 60,
-            width: (maxX - minX) + 120,
-            height: (maxY - minY) + 120,
-          },
-          { padding: 0.15, duration: 600 }
-        )
+  const centerOn = useCallback(
+    (id: string, minZoom: number, duration: number) => {
+      const n = nodesRef.current.find((x) => x.id === id)
+      if (!n) return
+      const w = (n.data as { width?: number })?.width || 270
+      const h = (n.data as { height?: number })?.height || 104
+      setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: Math.max(getZoom(), minZoom), duration })
+    },
+    [setCenter, getZoom]
+  )
+
+  /** Open on the first stages at a readable zoom, anchored top-left. */
+  const focusStart = useCallback(
+    (duration = 0) => {
+      const rects = STAGE_ORDER.slice(0, 2)
+        .map((id) => rectsRef.current[id])
+        .filter(Boolean) as Rect[]
+      const el = wrapRef.current
+      if (!rects.length || !el) {
+        fitView({ padding: 0.12, duration })
+        return
       }
-    }
+      const minX = Math.min(...rects.map((r) => r.x))
+      const minY = Math.min(...rects.map((r) => r.y)) - 240
+      const maxX = Math.max(...rects.map((r) => r.x + r.w))
+      const contentW = maxX - minX
+      const z = Math.max(0.42, Math.min(0.85, (el.clientWidth - 48) / contentW))
+      setViewport({ x: 24 - minX * z, y: 20 - minY * z, zoom: z }, { duration })
+    },
+    [fitView, setViewport]
+  )
+
+  // camera for a new view or first paint
+  useEffect(() => {
+    const t = window.setTimeout(() => focusStart(layoutMode === 'free' ? 0 : 450), 140)
+    return () => window.clearTimeout(t)
+  }, [layoutMode, focusStart])
+
+  // selected node
+  useEffect(() => {
+    if (selectedNodeId) centerOn(selectedNodeId, 0.8, 500)
+  }, [selectedNodeId, centerOn])
+
+  // stage picked in the sidebar
+  useEffect(() => {
+    if (!activeStageId) return
+    const r = rectsRef.current[activeStageId]
+    if (r) fitBounds({ x: r.x - 40, y: r.y - 40, width: r.w + 80, height: r.h + 80 }, { padding: 0.08, duration: 550 })
   }, [activeStageId, fitBounds])
 
-  // When layout mode changes (Dagre Flow vs Stage Rows), re-align camera
-  const handleChangeLayoutMode = useCallback((mode: LayoutMode) => {
-    onChangeLayoutMode(mode)
-    setTimeout(() => {
-      fitView({ padding: 0.15, duration: 600 })
-    }, 80)
-  }, [onChangeLayoutMode, fitView])
+  // simulator camera
+  useEffect(() => {
+    if (flowNodeId && followCamera) centerOn(flowNodeId, 0.75, 550)
+  }, [flowNodeId, followCamera, centerOn])
 
-  // Reset design layout and re-center view
-  const handleResetLayout = useCallback(() => {
-    onResetLayout()
-    setTimeout(() => {
-      fitView({ padding: 0.15, duration: 600 })
-    }, 80)
-  }, [onResetLayout, fitView])
+  // Docked panels change the canvas width. Keep the focused step centred in what is left.
+  const focusRef = useRef<string | null>(null)
+  useEffect(() => {
+    focusRef.current = flowNodeId && followCamera ? flowNodeId : selectedNodeId
+  }, [flowNodeId, followCamera, selectedNodeId])
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    let t: number | undefined
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(t)
+      t = window.setTimeout(() => {
+        if (focusRef.current) centerOn(focusRef.current, 0.8, 250)
+      }, 80)
+    })
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      window.clearTimeout(t)
+    }
+  }, [centerOn])
 
   const handleNodeClick: NodeMouseHandler = (_, node) => {
-    if (node.type !== 'stickyGroup') {
-      onSelectNode(node.id)
-    }
+    if (node.type !== 'stickyGroup') onSelectNode(node.id)
   }
 
-  const handlePaneClick = () => {
-    onSelectNode(null)
-  }
-
-  // MiniMap node color mapper
   const minimapNodeColor = (node: Node) => {
-    if (node.type === 'agent') return '#6366f1'
-    if (node.type === 'model') return '#f59e0b'
-    if (node.type === 'tool') return '#06b6d4'
-    if (node.type === 'memory') return '#10b981'
-    if (node.type === 'stickyGroup') return theme === 'dark' ? '#1e293b' : '#e2e8f0'
-    const cat = (node.data?.raw as any)?._meta?.category
-    if (cat === 'database') return '#3b82f6'
-    if (cat === 'http') return '#8b5cf6'
-    if (cat === 'trigger') return '#14b8a6'
-    if (cat === 'notification') return '#f43f5e'
-    if (cat === 'condition' || cat === 'router') return '#eab308'
-    return '#94a3b8'
+    if (node.type === 'stickyGroup') return theme === 'dark' ? '#1a2433' : '#dde3ec'
+    if (node.type && MINIMAP_COLORS[node.type]) return MINIMAP_COLORS[node.type]
+    return theme === 'dark' ? '#93a1b6' : '#64748b'
   }
 
   return (
-    <div className={`relative w-full h-full select-none transition-colors overflow-hidden ${theme === 'dark' ? 'bg-[#080c14]' : 'bg-[#f8fafc]'}`}>
+    <div ref={wrapRef} className="relative w-full h-full select-none overflow-hidden" style={{ background: 'var(--bg)' }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -165,54 +192,47 @@ export const WorkflowCanvas: React.FC<WorkflowCanvasProps> = ({
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onNodeClick={handleNodeClick}
-        onPaneClick={handlePaneClick}
-        nodesDraggable={false}
+        onPaneClick={() => onSelectNode(null)}
+        nodesDraggable={layoutMode === 'free'}
         nodesConnectable={false}
-        elementsSelectable={true}
-        defaultViewport={{ x: 80, y: 60, zoom: 0.75 }}
-        minZoom={0.05}
-        maxZoom={2.5}
-        fitViewOptions={{ padding: 0.15 }}
-        defaultEdgeOptions={{
-          type: 'custom',
-          animated: true,
-        }}
+        elementsSelectable
+        zoomOnDoubleClick={false}
+        defaultViewport={{ x: 24, y: 24, zoom: 0.7 }}
+        minZoom={0.04}
+        maxZoom={2.2}
+        proOptions={{ hideAttribution: true }}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={24}
-          size={1.5}
-          color={theme === 'dark' ? '#334155' : '#94a3b8'}
-          className="opacity-70"
-        />
-
+        <Background variant={BackgroundVariant.Dots} gap={28} size={1.4} color={theme === 'dark' ? '#2a384d' : '#c3ccd9'} />
         {showMinimap && (
           <MiniMap
             nodeColor={minimapNodeColor}
-            nodeStrokeWidth={2}
-            nodeBorderRadius={4}
-            maskColor={theme === 'dark' ? 'rgba(8, 12, 20, 0.75)' : 'rgba(241, 245, 249, 0.75)'}
-            position="bottom-right"
-            style={{
-              backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff',
-              border: theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid #cbd5e1',
-            }}
-            className="!bottom-16 sm:!bottom-6 !right-3 sm:!right-6 !m-0 !w-36 !h-24 sm:!w-56 sm:!h-36 !rounded-xl !shadow-xl"
+            nodeStrokeWidth={0}
+            nodeBorderRadius={3}
+            maskColor={theme === 'dark' ? 'rgba(11,16,23,0.7)' : 'rgba(244,246,249,0.7)'}
+            position="top-right"
+            style={{ width: 168, height: 112 }}
+            pannable
+            zoomable
           />
         )}
       </ReactFlow>
 
-      {/* Floating Canvas Controls */}
       <ControlsBar
-        onZoomIn={() => zoomIn({ duration: 300 })}
-        onZoomOut={() => zoomOut({ duration: 300 })}
-        onFitView={() => fitView({ padding: 0.15, duration: 600 })}
-        onResetLayout={handleResetLayout}
+        onZoomIn={() => zoomIn({ duration: 250 })}
+        onZoomOut={() => zoomOut({ duration: 250 })}
+        onFitView={() => fitView({ padding: 0.1, duration: 500 })}
+        onResetLayout={() => {
+          onResetLayout()
+          window.setTimeout(() => focusStart(450), 120)
+        }}
         layoutMode={layoutMode}
-        onChangeLayoutMode={handleChangeLayoutMode}
+        onChangeLayoutMode={onChangeLayoutMode}
         showMinimap={showMinimap}
-        onToggleMinimap={() => setShowMinimap(!showMinimap)}
-        totalNodesCount={totalNodesCount}
+        onToggleMinimap={() => setShowMinimap((v) => !v)}
+        showAux={showAux}
+        onToggleAux={onToggleAux}
+        flowOpen={flowOpen}
+        onToggleFlow={onToggleFlow}
       />
     </div>
   )

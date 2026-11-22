@@ -1,14 +1,22 @@
+/**
+ * DPDP AI Automation Workflow Explorer
+ * © 2026 Pranjal (Pranjal240). All rights reserved.
+ * Licensed under the MIT License.
+ */
+
 import React from 'react'
 import {
   ZoomIn,
   ZoomOut,
   Maximize2,
   RotateCcw,
-  LayoutGrid,
   ArrowRight,
   ArrowDown,
-  Map,
-  Lock
+  Map as MapIcon,
+  Move,
+  LayoutGrid,
+  Play,
+  Cable,
 } from 'lucide-react'
 import type { LayoutMode } from '../../utils/layout'
 
@@ -21,9 +29,18 @@ interface ControlsBarProps {
   onChangeLayoutMode: (mode: LayoutMode) => void
   showMinimap: boolean
   onToggleMinimap: () => void
-  activeStageCount?: number
-  totalNodesCount: number
+  showAux: boolean
+  onToggleAux: () => void
+  flowOpen: boolean
+  onToggleFlow: () => void
 }
+
+const MODES: { id: LayoutMode; label: string; short: string; title: string; icon: React.ReactNode }[] = [
+  { id: 'vertical', label: 'Vertical', short: 'Vertical', title: 'Stages stacked top to bottom, steps run left to right', icon: <ArrowDown size={14} aria-hidden /> },
+  { id: 'horizontal', label: 'Horizontal', short: 'Horizontal', title: 'Stages side by side left to right, steps run top to bottom', icon: <ArrowRight size={14} aria-hidden /> },
+  { id: 'native', label: 'Authored', short: 'Authored', title: 'The original n8n canvas positions', icon: <LayoutGrid size={14} aria-hidden /> },
+  { id: 'free', label: 'Free', short: 'Free', title: 'Drag any node anywhere. Wires follow.', icon: <Move size={14} aria-hidden /> },
+]
 
 export const ControlsBar: React.FC<ControlsBarProps> = ({
   onZoomIn,
@@ -34,111 +51,63 @@ export const ControlsBar: React.FC<ControlsBarProps> = ({
   onChangeLayoutMode,
   showMinimap,
   onToggleMinimap,
-  totalNodesCount,
+  showAux,
+  onToggleAux,
+  flowOpen,
+  onToggleFlow,
 }) => {
   return (
-    <div className="absolute bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl dark:shadow-2xl max-w-[calc(100vw-16px)] overflow-x-auto no-scrollbar">
-      {/* Zoom controls */}
-      <button
-        onClick={onZoomIn}
-        className="p-1.5 sm:p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition shrink-0"
-        title="Zoom In"
-      >
-        <ZoomIn className="w-4 h-4" />
-      </button>
-      <button
-        onClick={onZoomOut}
-        className="p-1.5 sm:p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition shrink-0"
-        title="Zoom Out"
-      >
-        <ZoomOut className="w-4 h-4" />
-      </button>
-      <button
-        onClick={onFitView}
-        className="p-1.5 sm:p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition shrink-0"
-        title="Fit All Nodes in View"
-      >
-        <Maximize2 className="w-4 h-4" />
+    <div
+      className="wf-panel absolute left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 p-1.5 rounded-xl overflow-x-auto no-scrollbar"
+      style={{ bottom: 12, maxWidth: 'calc(100% - 16px)' }}
+      role="toolbar"
+      aria-label="Canvas controls"
+    >
+      <button className="wf-btn wf-btn--primary shrink-0" onClick={onToggleFlow} aria-pressed={flowOpen} title="Open the flow simulator">
+        <Play size={14} aria-hidden /> Flow
       </button>
 
-      <div className="w-[1px] h-4 sm:h-5 bg-slate-200 dark:bg-slate-800 mx-0.5 sm:mx-1 shrink-0" />
+      <span className="w-px h-6 shrink-0" style={{ background: 'var(--border)' }} aria-hidden />
 
-      {/* Structured Layout Modes */}
-      <div className="flex items-center bg-slate-100 dark:bg-slate-950/80 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800/80 shrink-0">
-        <button
-          onClick={() => onChangeLayoutMode('native')}
-          className={`px-2 sm:px-2.5 py-1 text-xs rounded-md font-medium transition flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-            layoutMode === 'native'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-          title="Architectural Row Stages with Background Cards"
-        >
-          <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Stage Rows</span>
-          <span className="inline sm:hidden">Stages</span>
-        </button>
-        <button
-          onClick={() => onChangeLayoutMode('horizontal')}
-          className={`px-2 sm:px-2.5 py-1 text-xs rounded-md font-medium transition flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-            layoutMode === 'horizontal'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-          title="Clean Left-to-Right Horizontal Flow"
-        >
-          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Horizontal Flow</span>
-          <span className="inline sm:hidden">Horizontal</span>
-        </button>
-        <button
-          onClick={() => onChangeLayoutMode('vertical')}
-          className={`px-2 sm:px-2.5 py-1 text-xs rounded-md font-medium transition flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-            layoutMode === 'vertical'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-          title="Top-to-Bottom Vertical Pipeline Flow"
-        >
-          <ArrowDown className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Vertical Flow</span>
-          <span className="inline sm:hidden">Vertical</span>
-        </button>
+      <div className="wf-seg shrink-0" role="group" aria-label="View">
+        {MODES.map((m) => (
+          <button key={m.id} aria-pressed={layoutMode === m.id} onClick={() => onChangeLayoutMode(m.id)} title={m.title}>
+            {m.icon}
+            <span className="hidden sm:inline">{m.label}</span>
+            <span className="sm:hidden">{m.short}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="w-[1px] h-4 sm:h-5 bg-slate-200 dark:bg-slate-800 mx-0.5 sm:mx-1 shrink-0" />
+      <span className="w-px h-6 shrink-0" style={{ background: 'var(--border)' }} aria-hidden />
 
-      {/* Reset Camera View Button */}
-      <button
-        onClick={onResetLayout}
-        className="px-2 sm:px-2.5 py-1 text-xs rounded-md font-medium transition flex items-center gap-1 sm:gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0"
-        title="Reset camera zoom and pan back to top-level view"
-      >
-        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden sm:inline font-semibold">Reset View</span>
-        <span className="inline sm:hidden font-semibold">Reset</span>
+      <button className="wf-btn wf-btn--icon shrink-0" onClick={onZoomIn} aria-label="Zoom in" title="Zoom in">
+        <ZoomIn size={16} aria-hidden />
+      </button>
+      <button className="wf-btn wf-btn--icon shrink-0" onClick={onZoomOut} aria-label="Zoom out" title="Zoom out">
+        <ZoomOut size={16} aria-hidden />
+      </button>
+      <button className="wf-btn wf-btn--icon shrink-0" onClick={onFitView} aria-label="Fit everything in view" title="Fit everything in view">
+        <Maximize2 size={16} aria-hidden />
       </button>
 
-      <div className="w-[1px] h-4 sm:h-5 bg-slate-200 dark:bg-slate-800 mx-0.5 sm:mx-1 shrink-0" />
+      <span className="w-px h-6 shrink-0" style={{ background: 'var(--border)' }} aria-hidden />
 
-      {/* Minimap Toggle */}
       <button
-        onClick={onToggleMinimap}
-        className={`p-1.5 sm:p-2 rounded-lg transition shrink-0 ${
-          showMinimap
-            ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30'
-            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800'
-        }`}
-        title="Toggle Minimap Overview"
+        className="wf-btn shrink-0"
+        aria-pressed={showAux}
+        onClick={onToggleAux}
+        title="Show retry loops and the shared evidence-tool wires"
       >
-        <Map className="w-4 h-4" />
+        <Cable size={14} aria-hidden /> <span className="hidden md:inline">Loops &amp; shared</span>
+        <span className="md:hidden">Loops</span>
       </button>
-
-      {/* Fixed Layout Indicator */}
-      <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/80 text-[11px] font-mono text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-        <Lock className="w-3 h-3 text-slate-400" />
-        <span>Fixed Diagram ({totalNodesCount} Nodes)</span>
-      </div>
+      <button className="wf-btn wf-btn--icon shrink-0" aria-pressed={showMinimap} onClick={onToggleMinimap} aria-label="Toggle minimap" title="Minimap">
+        <MapIcon size={16} aria-hidden />
+      </button>
+      <button className="wf-btn shrink-0" onClick={onResetLayout} title="Reset view, filters and selection">
+        <RotateCcw size={14} aria-hidden /> <span className="hidden sm:inline">Reset</span>
+      </button>
     </div>
   )
 }

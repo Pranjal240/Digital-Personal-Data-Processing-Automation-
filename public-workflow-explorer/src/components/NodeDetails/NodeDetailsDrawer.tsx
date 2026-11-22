@@ -20,6 +20,9 @@ import {
   UserCheck
 } from 'lucide-react'
 import type { WorkflowNode, AgentInfo, StageInfo } from '../../types/workflow'
+import type { TraceMode } from '../../hooks/useWorkflowGraph'
+import { KnowledgeView } from '../Flow/KnowledgeView'
+import { Play, ArrowLeftToLine, ArrowRightToLine, ArrowLeftRight, Route as RouteIcon } from 'lucide-react'
 
 interface NodeDetailsDrawerProps {
   node: WorkflowNode | null
@@ -27,9 +30,12 @@ interface NodeDetailsDrawerProps {
   agents: AgentInfo[]
   stages: StageInfo[]
   idToNode: Map<string, WorkflowNode>
-  connectedInbound: { id: string; name: string; type: string; connType: string }[]
-  connectedOutbound: { id: string; name: string; type: string; connType: string }[]
+  connectedInbound: { id: string; name: string; type: string; connType: string; label?: string }[]
+  connectedOutbound: { id: string; name: string; type: string; connType: string; label?: string }[]
   onSelectNode: (nodeId: string) => void
+  traceMode: TraceMode
+  onSetTraceMode: (m: TraceMode) => void
+  onRunFromHere: (id: string) => void
 }
 
 export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
@@ -40,8 +46,11 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
   connectedInbound,
   connectedOutbound,
   onSelectNode,
+  traceMode,
+  onSetTraceMode,
+  onRunFromHere,
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'params' | 'json'>('overview')
+  const [activeTab, setActiveTab] = useState<'path' | 'overview' | 'params' | 'json'>('path')
   const [copiedCode, setCopiedCode] = useState(false)
   const [copiedJson, setCopiedJson] = useState(false)
 
@@ -112,7 +121,11 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
   const promptText = params.text as string | undefined
 
   return (
-    <div className="fixed inset-y-0 right-0 w-full sm:w-[540px] bg-white/98 dark:bg-slate-900/98 border-l border-slate-200 dark:border-slate-800 z-50 flex flex-col backdrop-blur-xl shadow-2xl transition-all duration-300">
+    <aside
+      className="wf-panel flex flex-col min-h-0 w-full h-[52%] lg:h-auto lg:w-[460px] shrink-0 order-3 border-t lg:border-t-0 lg:border-l z-40"
+      style={{ boxShadow: 'none', borderRadius: 0 }}
+      aria-label={`Details for ${node.name}`}
+    >
       {/* Top Header */}
       <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/70 shrink-0">
         <div className="flex items-center gap-2.5 overflow-hidden min-w-0">
@@ -150,6 +163,18 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
       {/* Tabs Bar */}
       <div className="flex items-center overflow-x-auto no-scrollbar whitespace-nowrap border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-2 sm:px-3 pt-1 text-xs font-medium shrink-0">
         <button
+          onClick={() => setActiveTab('path')}
+          className={`px-2.5 sm:px-3 py-2 border-b-2 transition flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'path'
+              ? 'border-indigo-600 dark:border-indigo-500 text-indigo-600 dark:text-indigo-400 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <RouteIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>Path &amp; failures</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('overview')}
           className={`px-2.5 sm:px-3 py-2 border-b-2 transition flex items-center gap-1.5 shrink-0 ${
             activeTab === 'overview'
@@ -170,8 +195,7 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
           }`}
         >
           <Terminal className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Node Logic & Config</span>
-          <span className="inline sm:hidden">Logic & Code</span>
+          <span>Logic</span>
         </button>
 
         <button
@@ -183,13 +207,78 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
           }`}
         >
           <Code className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden sm:inline">Sanitized JSON</span>
-          <span className="inline sm:hidden">JSON</span>
+          <span>JSON</span>
         </button>
       </div>
 
       {/* Scrollable Content Body */}
       <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 sm:space-y-6 text-xs sm:text-sm">
+        {activeTab === 'path' && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="wf-seg" role="group" aria-label="Path direction">
+                <button aria-pressed={traceMode === 'up'} onClick={() => onSetTraceMode('up')}>
+                  <ArrowLeftToLine size={14} aria-hidden /> Before
+                </button>
+                <button aria-pressed={traceMode === 'both'} onClick={() => onSetTraceMode('both')}>
+                  <ArrowLeftRight size={14} aria-hidden /> Both
+                </button>
+                <button aria-pressed={traceMode === 'down'} onClick={() => onSetTraceMode('down')}>
+                  After <ArrowRightToLine size={14} aria-hidden />
+                </button>
+              </div>
+              <button className="wf-btn wf-btn--primary" onClick={() => onRunFromHere(node.id)}>
+                <Play size={14} aria-hidden /> Run from here
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
+              The canvas now highlights this step. <strong style={{ color: 'var(--trace-up)' }}>Purple</strong> wires lead into it,{' '}
+              <strong style={{ color: 'var(--trace-down)' }}>blue</strong> wires show everything that can happen after it.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <h4 className="text-[11px] font-bold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-3)' }}>
+                  Comes from
+                </h4>
+                {connectedInbound.length === 0 && <p className="text-xs" style={{ color: 'var(--text-3)' }}>Starts the workflow.</p>}
+                <div className="flex flex-col gap-1.5">
+                  {connectedInbound.map((c) => (
+                    <button key={c.id + c.connType} className="wf-btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
+                      <ArrowLeft size={13} aria-hidden className="shrink-0" />
+                      <span className="min-w-0">
+                        {c.name}
+                        {c.connType !== 'main' && <span style={{ color: 'var(--text-3)' }}> ({c.connType.replace('ai_', '')})</span>}
+                        {c.label && <span style={{ color: 'var(--text-3)' }}> [{c.label}]</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h4 className="text-[11px] font-bold uppercase tracking-wide mb-1.5" style={{ color: 'var(--text-3)' }}>
+                  Goes to
+                </h4>
+                {connectedOutbound.length === 0 && <p className="text-xs" style={{ color: 'var(--text-3)' }}>Ends this branch.</p>}
+                <div className="flex flex-col gap-1.5">
+                  {connectedOutbound.map((c) => (
+                    <button key={c.id + c.connType + (c.label || '')} className="wf-btn !justify-start !whitespace-normal text-left py-1.5" onClick={() => onSelectNode(c.id)}>
+                      <ArrowRight size={13} aria-hidden className="shrink-0" />
+                      <span className="min-w-0">
+                        {c.name}
+                        {c.connType !== 'main' && <span style={{ color: 'var(--text-3)' }}> ({c.connType.replace('ai_', '')})</span>}
+                        {c.label && <span style={{ color: 'var(--text-3)' }}> [{c.label}]</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <KnowledgeView node={node} agent={agentMeta} />
+          </>
+        )}
+
         {activeTab === 'overview' && (
           <>
             {/* Stage & Pipeline Row */}
@@ -635,6 +724,6 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </aside>
   )
 }

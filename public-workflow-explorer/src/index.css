@@ -9,131 +9,549 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ------------------------------------------------------------------------------------------
+   Design tokens. Flat, solid colours only. One set per theme, components read the tokens.
+   ------------------------------------------------------------------------------------------ */
 :root {
-  --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
-    Ubuntu, Cantarell, sans-serif;
-  --font-mono:
-    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", monospace;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   color-scheme: light;
+
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f6;
+  --surface-3: #e3e8ef;
+  --border: #d3dae4;
+  --border-strong: #9aa7b8;
+  --text: #0f172a;
+  --text-2: #3f4b5f;
+  --text-3: #566379;
+
+  --edge: #7a879b;
+  --trace-self: #4338ca;
+  --trace-up: #7c3aed;
+  --trace-down: #0369a1;
+  --running: #1d4ed8;
+  --ok: #15803d;
+  --fail: #b91c1c;
+  --warn: #b45309;
+  --wait: #a21caf;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.14);
+
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 html.dark,
 .dark {
   color-scheme: dark;
+  --bg: #0b1017;
+  --surface: #121a26;
+  --surface-2: #0f1620;
+  --surface-3: #1a2433;
+  --border: #263347;
+  --border-strong: #46566e;
+  --text: #eef2f8;
+  --text-2: #c3cddb;
+  --text-3: #93a1b6;
+
+  --edge: #75849a;
+  --trace-self: #a5b4fc;
+  --trace-up: #c4b5fd;
+  --trace-down: #7dd3fc;
+  --running: #60a5fa;
+  --ok: #4ade80;
+  --fail: #f87171;
+  --warn: #fbbf24;
+  --wait: #e879f9;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
 body {
   margin: 0;
   padding: 0;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
   overflow: hidden;
   user-select: none;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
 }
 
-.dark body,
-html.dark body {
-  background-color: #080c14;
-  color: #f1f5f9;
+html,
+body,
+#root {
+  height: 100%;
 }
 
-/* React Flow canvas styling */
-.react-flow__attribution {
-  display: none !important;
+:focus-visible {
+  outline: 2px solid var(--trace-self);
+  outline-offset: 2px;
 }
 
-/* Guarantee all nodes are always rendered visible */
+button,
+[role="button"],
+a {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Modals and sheets: fade only. No scale, no overshoot. */
+.fade-in {
+  animation: fade-in var(--dur) var(--ease) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Accent per node kind. Solid colour, light and dark variants.
+   ------------------------------------------------------------------------------------------ */
+.acc-a0 { --accent: #4338ca; }
+.acc-a1 { --accent: #1d4ed8; }
+.acc-a2 { --accent: #0e7490; }
+.acc-a3 { --accent: #047857; }
+.acc-a4 { --accent: #0f766e; }
+.acc-a5 { --accent: #b45309; }
+.acc-a6 { --accent: #be123c; }
+.acc-a7 { --accent: #7e22ce; }
+.acc-a8 { --accent: #c2410c; }
+.acc-model { --accent: #b45309; }
+.acc-tool { --accent: #0e7490; }
+.acc-memory { --accent: #047857; }
+.acc-database { --accent: #1d4ed8; }
+.acc-http { --accent: #6d28d9; }
+.acc-code { --accent: #475569; }
+.acc-condition { --accent: #a16207; }
+.acc-router { --accent: #c2410c; }
+.acc-trigger { --accent: #0f766e; }
+.acc-webhookResponse { --accent: #0f766e; }
+.acc-notification { --accent: #be123c; }
+.acc-humanGate { --accent: #a21caf; }
+.acc-stop { --accent: #b91c1c; }
+.acc-other { --accent: #475569; }
+
+.dark .acc-a0 { --accent: #a5b4fc; }
+.dark .acc-a1 { --accent: #93c5fd; }
+.dark .acc-a2 { --accent: #67e8f9; }
+.dark .acc-a3 { --accent: #6ee7b7; }
+.dark .acc-a4 { --accent: #5eead4; }
+.dark .acc-a5 { --accent: #fcd34d; }
+.dark .acc-a6 { --accent: #fda4af; }
+.dark .acc-a7 { --accent: #d8b4fe; }
+.dark .acc-a8 { --accent: #fdba74; }
+.dark .acc-model { --accent: #fcd34d; }
+.dark .acc-tool { --accent: #67e8f9; }
+.dark .acc-memory { --accent: #6ee7b7; }
+.dark .acc-database { --accent: #93c5fd; }
+.dark .acc-http { --accent: #c4b5fd; }
+.dark .acc-code { --accent: #cbd5e1; }
+.dark .acc-condition { --accent: #fde047; }
+.dark .acc-router { --accent: #fdba74; }
+.dark .acc-trigger { --accent: #5eead4; }
+.dark .acc-webhookResponse { --accent: #5eead4; }
+.dark .acc-notification { --accent: #fda4af; }
+.dark .acc-humanGate { --accent: #f0abfc; }
+.dark .acc-stop { --accent: #fca5a5; }
+.dark .acc-other { --accent: #cbd5e1; }
+
+/* ------------------------------------------------------------------------------------------
+   Nodes
+   ------------------------------------------------------------------------------------------ */
 .react-flow__node {
   visibility: visible !important;
 }
 
-/* Controls - Light Mode */
-.react-flow__controls {
-  box-shadow:
-    0 4px 12px -2px rgba(15, 23, 42, 0.12),
-    0 2px 6px -2px rgba(15, 23, 42, 0.08) !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 10px !important;
-  overflow: hidden !important;
-  background-color: #ffffff !important;
+.wf-node {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent, var(--border-strong));
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
 }
 
-.react-flow__controls-button {
-  background-color: #ffffff !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  fill: #475569 !important;
-  color: #475569 !important;
+.wf-node:hover {
+  border-color: var(--accent, var(--border-strong));
 }
 
-.react-flow__controls-button:hover {
-  background-color: #f1f5f9 !important;
-  fill: #0f172a !important;
-  color: #0f172a !important;
+.wf-node[data-trace="attached"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.wf-node[data-trace="up"] {
+  border-color: var(--trace-up);
+  box-shadow: 0 0 0 2px var(--trace-up);
+}
+.wf-node[data-trace="down"] {
+  border-color: var(--trace-down);
+  box-shadow: 0 0 0 2px var(--trace-down);
+}
+.wf-node[data-selected="true"] {
+  border-color: var(--trace-self);
+  box-shadow: 0 0 0 3px var(--trace-self);
 }
 
-/* Controls - Dark Mode */
-.dark .react-flow__controls {
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  background-color: #0f172a !important;
+.wf-node[data-dim="true"],
+.wf-node[data-trace-off="true"] {
+  opacity: 0.35;
+}
+.wf-node[data-flow="idle"] {
+  opacity: 0.5;
 }
 
-.dark .react-flow__controls-button {
-  background-color: #0f172a !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  fill: #94a3b8 !important;
-  color: #94a3b8 !important;
+.wf-node[data-flow="active"] {
+  border-color: var(--running);
+  box-shadow: 0 0 0 3px var(--running);
+}
+.wf-node[data-flow="done"] {
+  border-color: var(--ok);
+}
+.wf-node[data-flow="failed"] {
+  border-color: var(--fail);
+  box-shadow: 0 0 0 3px var(--fail);
+}
+.wf-node[data-flow="recovered"] {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn);
+}
+.wf-node[data-flow="waiting"] {
+  border-color: var(--wait);
+  box-shadow: 0 0 0 3px var(--wait);
+}
+.wf-node[data-flow="used"] {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
-.dark .react-flow__controls-button:hover {
-  background-color: #1e293b !important;
-  fill: #f8fafc !important;
-  color: #f8fafc !important;
+.wf-node__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.wf-chip--active { color: var(--running); }
+.wf-chip--done { color: var(--ok); }
+.wf-chip--failed { color: var(--fail); }
+.wf-chip--recovered { color: var(--warn); }
+.wf-chip--waiting { color: var(--wait); }
+.wf-chip--used { color: var(--text-3); }
+
+/* progress line along the bottom of the running node */
+.wf-node__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 0 0 9px 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wf-node__bar > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--running);
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wf-node__bar > i {
+    transform: scaleX(0);
+    animation: wf-fill var(--step-ms, 1800ms) linear forwards;
+  }
+}
+@keyframes wf-fill {
+  to {
+    transform: scaleX(1);
+  }
 }
 
-/* Minimap */
+.wf-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: transparent;
+}
+
+.wf-sub {
+  font-size: 10px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+}
+
+.wf-port-label {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* handles: small solid dots, same look everywhere */
+.react-flow__handle.wf-handle {
+  width: 9px;
+  height: 9px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--edge);
+}
+.react-flow__handle.wf-handle--fallback { background: var(--warn); }
+.react-flow__handle.wf-handle--true { background: var(--ok); }
+.react-flow__handle.wf-handle--false { background: var(--fail); }
+.react-flow__handle.wf-handle--ai_languageModel { background: #b45309; }
+.react-flow__handle.wf-handle--ai_memory { background: #047857; }
+.react-flow__handle.wf-handle--ai_tool { background: #0e7490; }
+
+/* stage cards */
+.wf-stage {
+  box-sizing: border-box;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  pointer-events: none;
+  transition:
+    border-color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+.wf-stage[data-active="true"] {
+  border-color: var(--trace-self);
+  border-width: 2px;
+}
+.wf-stage--master {
+  border-left: 5px solid var(--trace-self);
+  background: var(--surface);
+}
+
+/* ------------------------------------------------------------------------------------------
+   Edges
+   ------------------------------------------------------------------------------------------ */
+.wf-edge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke var(--dur) var(--ease),
+    stroke-width var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.wf-edge-arrow {
+  transition: fill var(--dur) var(--ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wf-edge--march {
+    stroke-dasharray: 9 7;
+    animation: wf-march 0.8s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-edge--march {
+    stroke-dasharray: 9 7;
+  }
+}
+@keyframes wf-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.wf-edge-label {
+  position: absolute;
+  pointer-events: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------------------------------
+   React Flow chrome
+   ------------------------------------------------------------------------------------------ */
+.react-flow__attribution {
+  display: none !important;
+}
+.react-flow {
+  --xy-background-color: transparent;
+}
+
 .react-flow__minimap {
   border-radius: 12px !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4) !important;
   overflow: hidden !important;
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-pop) !important;
 }
 
-html:not(.dark) .react-flow__minimap {
-  background-color: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-}
-
-html.dark .react-flow__minimap,
-.dark .react-flow__minimap {
-  background-color: #0b1120 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-}
-
-/* Custom scrollbars */
+/* custom scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--border-strong);
   border-radius: 4px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+/* ------------------------------------------------------------------------------------------
+   Controls (buttons used by the canvas dock and flow panel)
+   ------------------------------------------------------------------------------------------ */
+.wf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+.wf-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+.wf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wf-btn[aria-pressed="true"],
+.wf-btn[data-on="true"] {
+  background: var(--trace-self);
+  border-color: var(--trace-self);
+  color: var(--surface);
+}
+.wf-btn--primary {
+  background: var(--trace-self);
+  border-color: var(--trace-self);
+  color: var(--surface);
+}
+.wf-btn--primary:hover:not(:disabled) {
+  background: var(--trace-self);
+  filter: brightness(1.08);
+}
+.wf-btn--icon {
+  padding: 0;
+  width: 36px;
+}
+.wf-btn--sm {
+  min-height: 30px;
+  min-width: 30px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+.wf-btn--sm.wf-btn--icon {
+  width: 30px;
+  padding: 0;
+}
+
+.wf-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+
+.wf-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.wf-seg > button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.wf-seg > button:hover {
+  background: var(--surface-3);
+}
+.wf-seg > button[aria-pressed="true"] {
+  background: var(--trace-self);
+  color: var(--surface);
+}
+
+/* wire colours by connection type */
+:root {
+  --edge-model: #b45309;
+  --edge-tool: #0e7490;
+  --edge-memory: #047857;
+}
+html.dark,
+.dark {
+  --edge-model: #fbbf24;
+  --edge-tool: #67e8f9;
+  --edge-memory: #6ee7b7;
 }

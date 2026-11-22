@@ -17,7 +17,10 @@ Explore the production n8n multi-agent architecture directly in your browser wit
 👉 **[Launch Interactive Workflow Explorer](https://pranjal240.github.io/Digital-Personal-Data-Processing-Automation-/)**
 
 ### Explorer Capabilities
-- **Interactive Node Canvas:** Pan, zoom, inspect, and search across all 106 production nodes.
+- **Interactive Node Canvas:** Pan, zoom, inspect, and search across all 106 production nodes in four views: Vertical (stages top to bottom), Horizontal (stages left to right), Authored (the original n8n layout) and Free (drag anything, wires follow).
+- **Path Tracing:** Click any step to light up everything that comes before it and everything that can happen after it. Switch between Before, After and Both, or press Run from here.
+- **Flow Simulator:** Play eight real scenarios on the actual wiring: happy path, bad upload, LLM outage with fallback agents, extraction failure, QA self-correction, human revision, rejection and revision-limit. Every step shows what it does, how it can fail, how the workflow handles it and how to build it in n8n.
+- **Works Offline:** No fonts, scripts or data are fetched from other sites.
 - **Node Analysis & Logic Inspector:** View the exact executable JavaScript code, agent system prompts, PostgreSQL queries, and FastAPI endpoint schemas directly in the browser.
 - **Specialized AI Agents (A0–A8):** Deep-dive into each specialist agent's prompts, governing rules, and dual-tier model fallback (Gemini + OpenRouter).
 - **Air-Gapped & Sanitized:** 100% static client running zero credentials, tokens, or private network URLs.
