@@ -1,0 +1,42 @@
+# Local trial stack: PostgreSQL (schema + DPDP catalogue loaded on first start) and n8n.
+# The FastAPI backend runs on your machine. See "Quick start" in README.md.
+#
+#   docker compose --env-file backend/.env up -d
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16}
+    environment:
+      POSTGRES_DB: dpdp
+      POSTGRES_USER: dpdp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/01_fresh_install.sql:/docker-entrypoint-initdb.d/01_fresh_install.sql:ro
+      - ./database/03_seed_dpdp_catalogue.sql:/docker-entrypoint-initdb.d/03_seed_dpdp_catalogue.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dpdp -d dpdp"]
+      interval: 5s
+      retries: 30
+
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # the workflow's code nodes read the backend key from n8n's environment
+      DPDP_BACKEND_API_KEY: ${DPDP_BACKEND_API_KEY:?set DPDP_BACKEND_API_KEY in backend/.env}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    extra_hosts:
+      # lets the workflow reach the backend on your machine (needed on Linux, harmless elsewhere)
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8ndata:/home/node/.n8n
+
+volumes:
+  pgdata:
+  n8ndata:

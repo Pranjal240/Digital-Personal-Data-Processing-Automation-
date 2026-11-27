@@ -75,10 +75,10 @@ export const NodeDetailsDrawer: React.FC<NodeDetailsDrawerProps> = ({
   // Infer purpose and description
   const inferPurpose = () => {
     if (agentMeta) return agentMeta.responsibility
-    if (node.type.includes('webhook')) return 'Securely receives external document upload requests with HMAC header validation.'
+    if (node.type.includes('webhook')) return 'Receives document uploads. Requests must carry the secret header.'
     if (node.type.includes('httpRequest')) {
       if (node.name.includes('Extract')) return 'Calls FastAPI backend microservice to extract text, tables, and generate SHA-256 evidence chunks from PDF/DOCX/XLSX files.'
-      if (node.name.includes('Export')) return 'Calls FastAPI export pipeline to persist final RoPA Excel, PDF compliance matrix, and DFD SVGs.'
+      if (node.name.includes('Export')) return 'Calls the FastAPI export endpoint to store results and build the JSON, CSV, Excel, PDF and Word reports.'
       if (node.name.includes('Error')) return 'Notifies FastAPI error management endpoint to update job failure status and audit logs.'
     }
     if (node.type.includes('postgres')) return 'Executes parameterized SQL queries against PostgreSQL 15+ database for job state tracking, attempt counters, and compliance audits.'

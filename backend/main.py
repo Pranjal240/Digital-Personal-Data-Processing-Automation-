@@ -95,9 +95,11 @@ def safe_confidence(value: Any, default: Optional[float] = None) -> Optional[flo
 
 
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-PHONE_RE = re.compile(r"\b(?:\+91[-\s]?)?[6-9]\d{9}\b")
+# 98765 43210, 98765-43210 and +91 forms are the same number
+PHONE_RE = re.compile(r"(?<![\w])(?:\+91[-\s]?)?[6-9]\d{4}[-\s]?\d{5}(?!\d)")
 PAN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
-AADHAAR_RE = re.compile(r"\b\d{4}\s\d{4}\s\d{4}\b")
+# spaced, hyphenated or unbroken; Aadhaar numbers never start with 0 or 1
+AADHAAR_RE = re.compile(r"\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b")
 
 
 def redact_units_with_audit(
@@ -927,13 +929,6 @@ async def export_package(payload: Dict[str, Any]):
                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
                             (tenant_id, project_id, job_id, str(approval.get("reviewer_id") or "human_reviewer")[:128], decision, approval.get("target_stage"), max(0, min(10, int(approval.get("revision_number") or 0))), str(approval.get("comments") or approval.get("feedback") or "")),
                         )
-                        cur.execute("SAVEPOINT sp_fmt_check;")
-                try:
-                    cur.execute("ALTER TABLE generated_reports DROP CONSTRAINT IF EXISTS generated_reports_file_format_check;")
-                    cur.execute("ALTER TABLE generated_reports ADD CONSTRAINT generated_reports_file_format_check CHECK (file_format IN ('json', 'csv', 'xlsx', 'pdf', 'docx', 'doc', 'svg', 'png', 'mmd'));")
-                    cur.execute("RELEASE SAVEPOINT sp_fmt_check;")
-                except Exception:
-                    cur.execute("ROLLBACK TO SAVEPOINT sp_fmt_check;")
 
                 report_types = {
                     "json": "consolidated_json",

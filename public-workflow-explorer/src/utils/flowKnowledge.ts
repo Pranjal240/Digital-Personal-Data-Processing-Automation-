@@ -51,7 +51,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Required field missing, or an environment variable is not set.',
-        handling: 'Config values fall back to safe defaults through env(key, default). Missing request fields set the item to invalid so the IF node can reject it.',
+        handling: 'Tenant, project and client name fall back to defaults. A bad ID, a missing or unsupported file, an oversized file or missing consent marks the request invalid so the IF node rejects it.',
         implement: 'Code node: wrap $env reads in try/catch, return { valid:false, reason } instead of throwing.',
       },
     ],
@@ -84,7 +84,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Database temporarily unavailable, or the job already exists.',
-        handling: 'The query is idempotent. A transient failure is retried by the node setting, and a hard failure reaches the Error Trigger workflow.',
+        handling: 'The query is idempotent. A database failure stops the run and reaches the Error Trigger.',
         implement: 'Postgres node: Execute Query with $1..$4 query replacement (never string concatenation). Settings: Retry On Fail.',
       },
     ],
@@ -95,8 +95,8 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Binary data is lost between nodes.',
-        handling: 'The Code node reads the binary back from the webhook node output instead of relying on the item that passed through Postgres.',
-        implement: 'Code node: return { json, binary: $("Webhook: Document Upload").first().binary }.',
+        handling: 'The Code node takes the file back from the Validate Input node instead of relying on the item that passed through Postgres.',
+        implement: 'Code node: const v = $("Validate Input & Config").last(); return [{ json: v.json, binary: v.binary }].',
       },
     ],
   },
@@ -160,8 +160,8 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Model returns prose, code fences, <think> text, broken JSON or a made-up evidence_id.',
-        handling: 'Fences and <think> blocks are stripped. Wrong shape or unknown evidence ids throw, so unverified output never reaches the next agent.',
-        implement: 'Code node: new Set(chunks.map(c => c.evidence_id)); throw if an id is missing; throw if required arrays are absent.',
+        handling: 'Fences and <think> blocks are stripped. Broken JSON or a wrong shape stops the run. Evidence ids that do not exist are removed before the next step.',
+        implement: 'Code node: keep only ids found in new Set(chunks.map(c => c.evidence_id)); throw if required arrays are absent.',
       },
     ],
   },
@@ -248,7 +248,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Gmail quota, expired OAuth token or a bounced address.',
-        handling: 'The send is retried; if it still fails the error workflow records it and the job is not left pretending to wait for a reviewer who was never notified.',
+        handling: 'A failed send stops the run and reaches the Error Trigger, so the job is not left waiting for a reviewer who was never notified.',
         implement: 'Gmail node with OAuth2 credential, Retry On Fail, and an error branch that logs delivery failure.',
       },
     ],
@@ -270,7 +270,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Audit write fails.',
-        handling: 'The failure goes to the error workflow, so a decision is never acted on without an audit trail being attempted and flagged.',
+        handling: 'This node is set to continue on error, so the run carries on even if the audit write fails. Change that setting if you need a guaranteed audit trail.',
         implement: 'Postgres insert into audit table with query replacement.',
       },
     ],
@@ -354,7 +354,7 @@ const RULES: Rule[] = [
   },
   {
     test: (name) => name.startsWith('FastAPI: Persist'),
-    what: 'Asks the backend to store the results and generate the RoPA Excel, PDF report and data-flow SVG.',
+    what: 'Asks the backend to store the results and generate the JSON, CSV, Excel, PDF and Word reports.',
     failures: [
       {
         problem: 'Report generation fails or times out.',
@@ -380,7 +380,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Attachment missing.',
-        handling: 'The code checks the backend response and throws if a report is absent, before anything is emailed.',
+        handling: 'If the backend returns no Word report, the earlier review document is attached instead.',
         implement: 'Code node that maps report URLs / binaries to attachments.',
       },
     ],
@@ -391,7 +391,7 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Delivery fails after approval.',
-        handling: 'The reports already exist and are stored, so only the email needs retrying. The error workflow records the failure.',
+        handling: 'The node continues on error, so a failed email does not raise an alarm. The reports are already stored; check the execution log and resend.',
         implement: 'Gmail node with OAuth2 and Retry On Fail.',
       },
     ],
@@ -403,7 +403,7 @@ const RULES: Rule[] = [
       {
         problem: 'Any uncaught failure in the main workflow.',
         handling: 'Every failure lands here exactly once with the failing node, message and execution id.',
-        implement: 'Create a second workflow with an Error Trigger and set it as the Error Workflow in the main workflow settings.',
+        implement: 'Put an Error Trigger node in the workflow. n8n then uses the workflow as its own error handler for activated runs.',
       },
     ],
   },
@@ -413,8 +413,8 @@ const RULES: Rule[] = [
     failures: [
       {
         problem: 'Error text contains personal data or secrets.',
-        handling: 'The message is sanitized before logging, so the audit trail does not become a second copy of personal data.',
-        implement: 'Code node: truncate, redact emails / tokens, keep job_id, node name and execution id.',
+        handling: 'The message is cut to 350 characters and OpenRouter keys are removed. Other sensitive text could remain, so protect the audit tables.',
+        implement: 'Code node: truncate, redact keys (add emails and tokens if you need that), keep job_id, node name and execution id.',
       },
     ],
   },
@@ -450,7 +450,7 @@ const AGENT_FAILURES: FailureMode[] = [
   },
   {
     problem: 'Answer is not valid JSON, or cites evidence that does not exist.',
-    handling: 'The Parse & Validate node after it strips fences, parses JSON and checks every evidence_id. Bad output is stopped there.',
+    handling: 'The Parse & Validate node after it strips fences, parses JSON and removes evidence ids that do not exist. Broken output stops there.',
     implement: 'Code node with schema checks and a Set of valid evidence ids.',
   },
   {
@@ -515,7 +515,7 @@ const CATEGORY_DEFAULT: Record<string, Omit<StepKnowledge, 'config'>> = {
     failures: [
       {
         problem: 'Connection error or constraint violation.',
-        handling: 'Queries use parameters and upserts, and the node retries before the error workflow takes over.',
+        handling: 'Queries use parameters. A failure stops the run and reaches the Error Trigger, unless the node is set to continue.',
         implement: 'Postgres node: query replacement, Retry On Fail.',
       },
     ],
@@ -525,7 +525,7 @@ const CATEGORY_DEFAULT: Record<string, Omit<StepKnowledge, 'config'>> = {
     failures: [
       {
         problem: 'Timeout or server error.',
-        handling: 'The request is retried, then the error workflow takes over.',
+        handling: 'Calls that have retry switched on try again; after that the Error Trigger takes over.',
         implement: 'HTTP Request with Header Auth, timeout and Retry On Fail.',
       },
     ],

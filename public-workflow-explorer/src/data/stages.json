@@ -3,14 +3,14 @@
     "id": "stage-01",
     "row": "Row 01",
     "title": "Intake & Security",
-    "description": "Secure document ingestion via header-authenticated webhook, cryptographic verification, file size and MIME inspection, and initial 202/400 HTTP response.",
+    "description": "Secure document ingestion via header-authenticated webhook, consent check, file size and MIME inspection, and initial 202/400 HTTP response.",
     "yRange": [
       0,
       440
     ],
     "technologies": [
       "n8n Webhook",
-      "FastAPI HMAC Auth",
+      "Header API key",
       "PostgreSQL",
       "JavaScript Validation"
     ]
@@ -145,7 +145,7 @@
     "id": "stage-09b",
     "row": "Row 09B",
     "title": "Deterministic Mermaid DFD Generation",
-    "description": "Deterministic JavaScript compilation of verified data flows into Level 0 and Level 1 Mermaid DFD diagrams for rendering into SVG and PNG.",
+    "description": "Deterministic JavaScript compilation of verified data flows into Level 0 and Level 1 Mermaid data-flow diagrams.",
     "yRange": [
       5500,
       5860

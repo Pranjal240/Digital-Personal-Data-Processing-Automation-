@@ -6,7 +6,33 @@
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
 [![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2015+-336791?style=for-the-badge&logo=postgresql)](https://www.postgresql.org)
 
-An enterprise multi-agent automation platform designed for compliance with the **India Digital Personal Data Protection (DPDP) Act, 2023**. The system automates document intake, text and table extraction, personal data identification, Records of Processing Activities (RoPA) generation, data flow topology mapping (DFD), statutory requirement mapping, privacy risk assessment, autonomous quality assurance with self-correction revision loops, and human-in-the-loop review approval.
+An enterprise multi-agent automation platform designed for compliance with the **India Digital Personal Data Protection (DPDP) Act, 2023**. The system automates document intake, text and table extraction, personal data identification, a processing activities register, data flow mapping, DPDP requirement mapping, privacy risk assessment, quality checks with limited self-correction, and human review before reports are released.
+
+It drafts work for a person to review. It is not legal advice and not a compliance certificate.
+
+---
+
+## 🚀 Quick start
+
+You need Docker, Python 3.10+, a Gemini key, an OpenRouter key and a Gmail OAuth client.
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+Set the two secrets in `backend/.env`, then start the database and n8n:
+
+```powershell
+docker compose --env-file backend/.env up -d
+```
+
+Start the backend (see the guide for the virtual environment):
+
+```powershell
+cd backend; pip install -r requirements.txt; uvicorn main:app --port 8000 --env-file .env
+```
+
+**👉 The [user guide](docs/GUIDE.md) covers the rest: n8n credentials, importing the workflow, sending a document, approving it, troubleshooting and data privacy.**
 
 ---
 
@@ -25,9 +51,9 @@ Explore the production n8n multi-agent architecture directly in your browser wit
 - **Command Palette, Shortcuts, Deep Links:** Press Ctrl+K to jump anywhere, use Space and the arrow keys to drive a run, and copy the URL to share the exact view, node or run step.
 - **Live Wires:** Dots travel along every wire in the direction of the data (toggle with Live); a running step adds a glowing wire and a moving token with a trail.
 - **Works Offline:** Fonts are bundled. No fonts, scripts or data are fetched from other sites.
-- **Node Analysis & Logic Inspector:** View the exact executable JavaScript code, agent system prompts, PostgreSQL queries, and FastAPI endpoint schemas directly in the browser.
+- **Node Analysis & Logic Inspector:** View each node's JavaScript code, agent prompts, PostgreSQL queries and HTTP settings in the browser.
 - **Specialized AI Agents (A0–A8):** Deep-dive into each specialist agent's prompts, governing rules, and dual-tier model fallback (Gemini + OpenRouter).
-- **Air-Gapped & Sanitized:** 100% static client running zero credentials, tokens, or private network URLs.
+- **Static and sanitized:** a read-only page with no credentials or private addresses. It never touches your backend.
 
 ---
 
@@ -63,7 +89,7 @@ The automation operates across 12 sequential pipeline stages:
                    │
                    ├── [Revision Needed] ─> Human Revision Loop (Max 2 Attempts via Switch)
                    ├── [Rejected] ────────> Terminal rejection audit in PostgreSQL
-                   └── [Approved] ────────> [FastAPI Export Engine] (RoPA Excel, PDF, DFD SVG)
+                   └── [Approved] ────────> [FastAPI Export] (JSON, CSV, Excel, PDF, Word)
 ```
 
 ---
@@ -75,7 +101,7 @@ The automation operates across 12 sequential pipeline stages:
 | **A0** | **Orchestrator / Planner:** Formulates phased execution plan based on document characteristics. | Google Gemini | OpenRouter | `retrieve_document_metadata`, Scoped Postgres Memory |
 | **A1** | **Document Intelligence:** Legal contract clause parser & entity classifier (Fiduciary vs. Processor). | Google Gemini | OpenRouter | `search_evidence` |
 | **A2** | **Personal Data ID:** Personal data elements classifier and Data Principal categories identifier. | Google Gemini | OpenRouter | `search_evidence` |
-| **A3** | **Processing Activities:** Statutory RoPA register generator linking business purposes and retention. | Google Gemini | OpenRouter | `search_evidence`, QA Revision Gate |
+| **A3** | **Processing Activities:** Builds a register of processing activities with purposes and retention. | Google Gemini | OpenRouter | `search_evidence`, QA Revision Gate |
 | **A4** | **Data Flow Analysis:** Directed topology mapper modeling entity boundaries and data flows. | Google Gemini | OpenRouter | `search_evidence`, `retrieve_processing_activities` |
 | **A5** | **DPDP Compliance Mapping:** Benchmarks evidenced clauses against India DPDP Act 2023 catalogue. | Google Gemini | OpenRouter | `search_evidence`, `retrieve_dpdp_requirements_catalogue` |
 | **A6** | **Risk & Gap Assessment:** Evaluates compliance gaps, unlisted sub-processors, and severity scores. | Google Gemini | OpenRouter | `search_evidence`, QA Revision Gate |
@@ -87,69 +113,33 @@ The automation operates across 12 sequential pipeline stages:
 ## 📁 Repository Structure
 
 ```
-├── .github/
-│   └── workflows/
-│       └── deploy.yml              # GitHub Pages CI/CD workflow
+├── docs/GUIDE.md                   # Setup and usage guide
+├── docker-compose.yml              # Local PostgreSQL + n8n
 ├── backend/
-│   ├── main.py                     # FastAPI backend microservice (PyMuPDF, ReportLab, export APIs)
-│   ├── requirements.txt            # Python dependencies
-│   └── .env.example                # Template configuration
+│   ├── main.py                     # FastAPI service: extraction, masking, reports
+│   ├── smoke_test.py               # Checks a running install end to end
+│   ├── requirements.txt
+│   └── .env.example                # Settings template
 ├── database/
-│   ├── 01_fresh_install.sql        # PostgreSQL 15+ relational schema migrations
+│   ├── 01_fresh_install.sql        # Schema (PostgreSQL 15+)
 │   ├── 02_existing_database_migration.sql
-│   ├── 03_seed_dpdp_catalogue.sql  # DPDP Act, 2023 statutory requirements catalogue seed
+│   ├── 03_seed_dpdp_catalogue.sql  # Starter DPDP requirement catalogue
 │   ├── 04_validation_tests.sql
-│   └── 05_rollback_and_recovery.sql
-├── n8n/
-│   └── workflow.json               # Canonical 106-node n8n workflow export
-├── public-workflow-explorer/       # Standalone React 19 + React Flow Interactive Viewer
-│   ├── src/                        # Component hierarchy, canvas, and data models
-│   ├── scripts/security_audit.py   # Security and leak prevention audit script
-│   └── package.json
-└── README.md
+│   ├── 05_rollback_and_recovery.sql
+│   └── 06_upgrade_existing_install.sql
+├── n8n/workflow.json               # The 106-node workflow
+├── public-workflow-explorer/       # Read-only React viewer (GitHub Pages)
+└── .github/workflows/deploy.yml    # Publishes the explorer
 ```
 
 ---
 
-## 🚀 Running Locally
+## 🛡️ Security Audit (explorer)
 
-### 1. Interactive Workflow Explorer
-```bash
-cd public-workflow-explorer
-npm install
-npm run dev
-```
-Open `http://localhost:5173`.
-
-### 2. FastAPI Backend
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate       # On Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # Configure your DATABASE_URL and API keys
-uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
-
----
-
-## 🛡️ Security Audit
-To ensure zero secrets or sensitive credentials are leakable in the public assets:
 ```bash
 cd public-workflow-explorer
 npm run security-audit
 ```
-
----
-
-## 🌐 Live Interactive Architecture Explorer
-- **Live URL**: [https://pranjal240.github.io/Digital-Personal-Data-Processing-Automation-/](https://pranjal240.github.io/Digital-Personal-Data-Processing-Automation-/)
-- **Features**:
-  - **Day / Night Themes**: High-contrast, clean day mode enabled by default with seamless night mode switching.
-  - **Multi-Color Visual Architecture**: Color-coded node topology (A0–A8 agents, primary/fallback LLMs, tools, memory, DB, code, conditionals, human-in-the-loop gates).
-  - **Framer Motion Expandable Sidebar**: Compact 64px icon rail with auto-expansion to 300px, stage index, category filters, and pin lock.
-  - **Dynamic FlowButtons**: Fluid micro-animated navigation and action triggers.
-  - **100% Client-Side & Air-Gapped**: Runs entirely in the browser from sanitized workflow JSON definitions.
 
 ---
 

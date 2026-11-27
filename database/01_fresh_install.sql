@@ -205,7 +205,7 @@ CREATE TABLE dpdp_requirements (
   applicability_conditions text NOT NULL DEFAULT '',
   effective_date date, source_url text NOT NULL DEFAULT 'https://www.meity.gov.in/',
   source_publication_date date, last_verified_date date,
-  status varchar(32) NOT NULL DEFAULT 'pending_commencement_notification'
+  status varchar(64) NOT NULL DEFAULT 'pending_commencement_notification'
     CHECK (status IN ('active','superseded','pending_commencement_notification')),
   requires_legal_verification boolean NOT NULL DEFAULT true,
   verification_note text NOT NULL DEFAULT 'Technical mapping only; verify legal applicability and commencement with qualified counsel.',
@@ -279,7 +279,7 @@ CREATE TABLE approvals (
 CREATE TABLE generated_reports (
   report_id bigserial PRIMARY KEY, tenant_id varchar(64) NOT NULL, project_id varchar(64) NOT NULL,
   job_id varchar(64) NOT NULL, report_type varchar(64) NOT NULL,
-  file_format varchar(16) NOT NULL CHECK (file_format IN ('json','csv','xlsx','pdf','svg','png','mmd')),
+  file_format varchar(16) NOT NULL CHECK (file_format IN ('json','csv','xlsx','pdf','docx','doc','svg','png','mmd')),
   file_path text NOT NULL, file_size_bytes bigint, sha256 char(64),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, project_id, job_id, report_type, file_format),

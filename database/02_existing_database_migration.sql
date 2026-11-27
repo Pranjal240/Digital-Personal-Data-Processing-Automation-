@@ -35,9 +35,15 @@ ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS effective_date date;
 ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS source_url text NOT NULL DEFAULT 'https://www.meity.gov.in/';
 ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS source_publication_date date;
 ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS last_verified_date date;
-ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS status varchar(32) NOT NULL DEFAULT 'pending_commencement_notification';
+ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS status varchar(64) NOT NULL DEFAULT 'pending_commencement_notification';
 ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS requires_legal_verification boolean NOT NULL DEFAULT true;
 ALTER TABLE dpdp_requirements ADD COLUMN IF NOT EXISTS verification_note text NOT NULL DEFAULT 'Technical mapping only; verify legal applicability and commencement with qualified counsel.';
+
+-- Widen columns and allow the report formats the backend writes.
+ALTER TABLE dpdp_requirements ALTER COLUMN status TYPE varchar(64);
+ALTER TABLE generated_reports DROP CONSTRAINT IF EXISTS generated_reports_file_format_check;
+ALTER TABLE generated_reports ADD CONSTRAINT generated_reports_file_format_check
+  CHECK (file_format IN ('json','csv','xlsx','pdf','docx','doc','svg','png','mmd'));
 
 -- Job state: create table and backfill only where a matching project exists.
 CREATE TABLE IF NOT EXISTS job_state (
